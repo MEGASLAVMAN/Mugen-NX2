@@ -84,6 +84,7 @@ struct Mixer {
     std::vector<Voice> held;
     void pauseSfx() { std::lock_guard<std::mutex> l(m); for (auto& x : v) held.push_back(x); v.clear(); }
     void resumeSfx() { std::lock_guard<std::mutex> l(m); for (auto& x : held) v.push_back(x); held.clear(); }
+    void stopSfx() { std::lock_guard<std::mutex> l(m); held.clear(); v.clear(); } // para vozes/efeitos, mantem a musica
     void stopAll() { std::lock_guard<std::mutex> l(m); held.clear(); v.clear(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     // gera n quadros estereo intercalados (int16)
     void mix(int16_t* out, int n) {

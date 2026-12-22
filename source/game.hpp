@@ -81,7 +81,7 @@ struct Game {
     void roundSound(const std::string& key) { if (!lb.ok) return; std::string v = lb.str("round", key); size_t c = v.find(','); if (c != std::string::npos) announce(atoi(v.c_str()), atoi(v.c_str() + c + 1)); }
     int mode = 0; // 0 normal, 1 treino, 2 watch (CPU x CPU)
     Player pl[2]; World w; Stage st; std::string log; double camX = 0, camY = 0; int koTimer = 0; int roundNo = 1; int wins[2] = {0, 0};
-    bool winPose = false, introDone = false; int frame = 0; int timer = 99 * 60, introT = 0; bool timeUp = false, matchOver = false; int winner = -1; int lastRoundWinner = -1; int needWins = 0; int need() const { return needWins > 0 ? needWins : gOpts().rounds; }
+    bool winPose = false, introDone = false; int skipPrev = -1; int frame = 0; int timer = 99 * 60, introT = 0; bool timeUp = false, matchOver = false; int winner = -1; int lastRoundWinner = -1; int needWins = 0; int need() const { return needWins > 0 ? needWins : gOpts().rounds; }
 
     static void initChar(Char& c, CharData& cd, World& w, int slot, double x, int facing) {
         c.W = &w; c.cd = &cd; c.slot = slot; c.id = slot; c.x = x; c.y = 0; c.facing = facing; c.name = cd.name;
@@ -112,7 +112,7 @@ struct Game {
         lb.reset(); postT = 0; cmbHits[0] = cmbHits[1] = 0; cmbAge[0] = cmbAge[1] = 1000;
         w.ch.clear(); w.pool.clear(); w.explods.clear(); w.sounds.clear(); w.resetFx();
         for (int i = 0; i < 2; i++) { pl[i].c = Char(); initChar(pl[i].c, pl[i].cd, w, i, i ? st.p2x : st.p1x, i ? -1 : 1); if (!newMatch) pl[i].c.power = std::min(pl[i].c.powermax, keep[i]); /* o poder passa de um round para o outro, como no MUGEN */ }
-        camX = 0; camY = 0; w.scrL = -160; w.scrR = 160; koTimer = 0; timer = (gOpts().secs > 0 ? gOpts().secs : 99) * 60; introT = 0; timeUp = false; winPose = false; introDone = false; annT = 0;
+        camX = 0; camY = 0; w.scrL = -160; w.scrR = 160; koTimer = 0; timer = (gOpts().secs > 0 ? gOpts().secs : 99) * 60; introT = 0; timeUp = false; winPose = false; introDone = false; annT = 0; skipPrev = -1; // -1: botao ja segurado ao entrar nao pula
         for (int i = 0; i < 2; i++) if (mode == 0 || mode == 2) if (pl[i].cd.states.count(190)) pl[i].c.enter(190);
     }
 
@@ -151,10 +151,17 @@ struct Game {
         w.sounds.clear();
     }
     void update(int m1, int m2 = -1) { updateCore(m1, m2); dispatchSounds(); }
+    void skipIntro() {
+        introT = 100000; w.explods.clear(); w.sounds.clear(); if (mixer) mixer->stopSfx();
+        for (auto* h : w.ch) if (h->isHelper) h->dead = true; // clones/efeitos criados so para a intro
+        for (int i = 0; i < 2; i++) { Char& c = pl[i].c; c.x = i ? st.p2x : st.p1x; c.y = 0; c.vx = c.vy = 0; c.facing = i ? -1 : 1; c.asp = 0; c.changeState(0); c.changed = false; c.ctrl = 0; c.inRaw = 0; }
+    }
     void updateCore(int m1, int m2) {
         frame++; if (matchOver) return;
         if (mode == 2) { pl[0].ai = true; aiThink(pl[0], pl[1]); } else pl[0].mask = m1;
         if (mode == 1) { pl[1].ai = false; pl[1].mask = 0; } else if (m2 >= 0 && mode != 2) { pl[1].ai = false; pl[1].mask = m2; } else { pl[1].ai = true; aiThink(pl[1], pl[0]); }
+        // como no MUGEN: qualquer botao pula a introducao
+        { int b = (m1 | std::max(m2, 0)) & (K_A | K_B | K_C | K_X | K_Y | K_Z | K_S); if (annT == 0 && introT >= 10 && introT < 100000 && (b & ~skipPrev)) skipIntro(); skipPrev = b; }
         bool inIntro = annT == 0 && (introT < 30 || (introT < 1800 && ((pl[0].c.asp | pl[1].c.asp) & 4)) || (introT < 300 && ((pl[0].c.stateno >= 190 && pl[0].c.stateno <= 199) || (pl[1].c.stateno >= 190 && pl[1].c.stateno <= 199))));
         w.roundstate = inIntro || annT < ctrlAt() ? 1 : 2;
         if (inIntro) { introT++; for (int i = 0; i < 2; i++) { Char& c = pl[i].c; bool menuIntro = c.stateno >= 190 && c.stateno <= 199 && introT > 90 && (introT % 20) < 3; c.inRaw = pl[i].ai ? (menuIntro ? K_S : 0) : pl[i].mask; } /* a intro le os botoes (ex.: escolha de cor); a CPU confirma sozinha com s */ w.step(); return; }
