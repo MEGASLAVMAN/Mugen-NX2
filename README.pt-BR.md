@@ -24,8 +24,8 @@ Motor compatível com MUGEN, escrito em C++, para Nintendo Switch 2 (homebrew). 
 
 ## Instalação
 
-1. Compile o projeto (veja **Compilar**). O resultado é o `mugen_game.nro`.
-2. Renomeie para `Mugen-NX2.nro` e copie para `/switch/Mugen-NX2/` no cartão SD.
+1. Baixe o `Mugen-NX2.nro` em [Releases](https://github.com/MEGASLAVMAN/Mugen-NX2/releases/latest) (ou compile, veja **Compilar**).
+2. Copie para `/switch/Mugen-NX2/` no cartão SD.
 3. Coloque ao lado as pastas `chars/`, `stages/`, `sound/` e `data/`.
 4. Abra o **Mugen-NX2** pelo hbmenu.
 

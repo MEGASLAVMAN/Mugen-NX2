@@ -26,8 +26,8 @@ The in-game text is in Portuguese.
 
 ## Installation
 
-1. Build the project (see **Building**). The output is `mugen_game.nro`.
-2. Rename it to `Mugen-NX2.nro` and copy it to `/switch/Mugen-NX2/` on the SD card.
+1. Download `Mugen-NX2.nro` from [Releases](https://github.com/MEGASLAVMAN/Mugen-NX2/releases/latest) (or build it, see **Building**).
+2. Copy it to `/switch/Mugen-NX2/` on the SD card.
 3. Put the `chars/`, `stages/`, `sound/` and `data/` folders next to it.
 4. Open **Mugen-NX2** from hbmenu.
 
