@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.13
+
+### English
+- Each character now shows its own victory quote (`[Quotes]`); the generic one is used when it has none
+- `ReversalDef` (counter moves), `Zoom`, `Offset`, `GameMakeAnim` and `MakeDust`
+- Fixed a runaway helper spawn that could exhaust memory (Emilia_Justina intro)
+- Helpers no longer run states -3/-2 (state -1 only with `keyctrl`), as in MUGEN
+- Fixed `TimeMod` / `AnimElem` triggers followed by `&&`
+- `AuthorName` trigger; name comparisons ignore case
+- Helper names restored (broken in 1.12)
+
+### Português
+- Cada personagem mostra a própria frase de vitória (`[Quotes]`); a genérica só aparece quando ele não tem
+- `ReversalDef` (contra-ataques), `Zoom`, `Offset`, `GameMakeAnim` e `MakeDust`
+- Corrigida a criação sem parar de ajudantes que podia esgotar a memória (intro da Emilia_Justina)
+- Ajudantes não rodam mais os estados -3/-2 (o -1 só com `keyctrl`), como no MUGEN
+- Corrigidos os gatilhos `TimeMod` / `AnimElem` seguidos de `&&`
+- Gatilho `AuthorName`; comparação de nomes sem diferenciar maiúsculas
+- Nomes dos ajudantes de volta (quebrados na 1.12)
+
 ## 1.12
 
 ### English

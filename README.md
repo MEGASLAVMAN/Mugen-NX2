@@ -145,14 +145,14 @@ This is a custom engine and still incomplete. What is missing:
 - The screenpack's select screen is not used; the game has its own. Guard and stun gauges of the lifebar are not drawn.
 
 **Effects and moves**
-- Ignored controllers: `Zoom`, `Offset`, `GameMakeAnim`, `MakeDust` and `ForceFeedback`. `ReversalDef` is not implemented yet.
+- Ignored controllers: `ForceFeedback`.
+- `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` and `MakeDust` are new and have not been compared with real MUGEN yet.
 - Some effects may look different from the original MUGEN.
 
 **Modes and content**
 - No team or co-op fights.
 - No online play.
 - No story, intros or endings (storyboards).
-- The victory quote is generic, not the character's own.
 
 ## Troubleshooting
 

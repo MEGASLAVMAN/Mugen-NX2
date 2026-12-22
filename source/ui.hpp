@@ -257,7 +257,8 @@ struct App {
                 if (mode == WATCH) head = nm + tr(" VENCEU!", " WINS!");
                 if (mode == SURVIVAL) head = wi == 0 ? tr("VITORIA ", "WIN ") + std::to_string(survWins + 1) + "!" : tr("FIM: ", "END: ") + std::to_string(survWins) + (survWins == 1 ? tr(" VITORIA", " WIN") : tr(" VITORIAS", " WINS"));
                 Text::draw(g, head, W * 0.58, H * 0.24, 54, 1, 0.9f, 0.2f, 1, 1); Text::draw(g, nm, W * 0.58, H * 0.38, 46, 1, 1, 1, 1, 1);
-                Text::draw(g, std::string("\"") + quote(nm, game->roundNo) + "\"", W * 0.58, H * 0.52, 26, 0.85f, 0.9f, 1, 1, 1);
+                { const auto& qs = game->pl[wi].cd.quotes; std::string q = std::string("\"") + (qs.empty() ? std::string(quote(nm, game->roundNo)) : qs[(size_t)game->frame % qs.size()]) + "\"";
+                    double qy = H * 0.48; for (int ln = 0; ln < 3 && !q.empty(); ln++) { size_t cut = q.size(); if (cut > 46) { cut = q.rfind(' ', 46); if (cut == std::string::npos || cut < 10) cut = 46; } Text::draw(g, q.substr(0, cut), W * 0.58, qy + ln * 30, 24, 0.85f, 0.9f, 1, 1, 1); q.erase(0, cut + (cut < q.size() && q[cut] == ' ' ? 1 : 0)); } }
                 Text::draw(g, std::to_string(game->wins[0]) + "  x  " + std::to_string(game->wins[1]), W * 0.58, H * 0.62, 34, 0.8f, 0.8f, 0.8f, 1, 1);
                 if (resultT > 120) Text::draw(g, (mode == ARCADE && wi == 0 && !arcEnd) || (mode == SURVIVAL && wi == 0) ? tr("A: PROXIMO OPONENTE", "A: NEXT OPPONENT") : tr("A: CONTINUAR", "A: CONTINUE"), W * 0.58, H * 0.72, 22, 0.8f, 0.8f, 0.8f, 1, 1); }
             return;

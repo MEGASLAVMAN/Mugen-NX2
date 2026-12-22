@@ -194,6 +194,8 @@ struct CharData {
     AirMap air; std::vector<Cmd> cmds; StateMap states;
     std::unordered_map<std::string, Val> consts;
     std::vector<std::pair<std::string, std::string>> commonRemap;
+    std::vector<std::string> quotes; // [Quotes] victoryN
+    std::string author; // gatilho AuthorName
     int uidCount = 0;
     double xscale = 1, yscale = 1;
 };
@@ -207,7 +209,7 @@ inline void addConsts(CharData& cd, const std::string& cnsText) {
             std::vector<std::string> parts; { std::stringstream ss(kv.second); std::string t; while (std::getline(ss, t, ',')) parts.push_back(trim(t)); }
             auto mk = [&](const std::string& v) { bool f = v.find('.') != std::string::npos; return f ? Val::Flt(atof(v.c_str())) : Val::Int(atoi(v.c_str())); };
             if (parts.empty()) continue;
-            if (s.name == "quotes") continue;
+            if (s.name == "quotes") { if (kv.first.rfind("victory", 0) == 0) { std::string q = kv.second; size_t a = q.find('"'), b = q.rfind('"'); if (a != std::string::npos && b > a + 1) cd.quotes.push_back(q.substr(a + 1, b - a - 1)); } continue; }
             if (parts.size() == 1) { cd.consts[base] = mk(parts[0]); cd.consts[base + ".x"] = mk(parts[0]); }
             else { cd.consts[base + ".x"] = mk(parts[0]); cd.consts[base + ".y"] = mk(parts[1]); if (parts.size() > 2) cd.consts[base + ".z"] = mk(parts[2]); cd.consts[base] = mk(parts[0]); }
         }
@@ -240,7 +242,7 @@ inline bool loadChar(const std::string& defPath, CharData& cd, std::string* err 
     auto secs = parseIni(txt); std::vector<std::string> stFiles; std::string stcommon, cmdf, cnsf;
     auto unq = [](std::string v) { v = trim(v); if (v.size() >= 2 && v[0] == '"') v = v.substr(1, v.size() - 2); return v; };
     for (auto& s : secs) {
-        if (s.name == "info") for (auto& kv : s.kv) { if (kv.first == "name") cd.name = unq(kv.second); else if (kv.first == "displayname") cd.displayName = unq(kv.second); else if (kv.first == "localcoord") cd.lcw = std::max(1, atoi(kv.second.c_str()));
+        if (s.name == "info") for (auto& kv : s.kv) { if (kv.first == "author") cd.author = unq(kv.second); else if (kv.first == "name") cd.name = unq(kv.second); else if (kv.first == "displayname") cd.displayName = unq(kv.second); else if (kv.first == "localcoord") cd.lcw = std::max(1, atoi(kv.second.c_str()));
             else if (kv.first == "pal.defaults") { std::stringstream ps2(kv.second); std::string q; while (std::getline(ps2, q, ',')) cd.palDefaults.push_back(atoi(q.c_str())); } }
         if (s.name == "files") for (auto& kv : s.kv) {
             std::string v = unq(kv.second);

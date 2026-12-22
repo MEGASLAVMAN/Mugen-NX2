@@ -230,9 +230,13 @@ struct Game {
         auto sx = [&](double x) { return cx + (x - 0) * S; };
         double groundY = st.zoffset * S + shY;
         // fundo (camada 0..)
+        int gasp = 0; for (Char* x : w.ch) if (!x->dead) gasp |= x->asp; // AssertSpecial vale para a tela toda (inclusive dos helpers)
+        // controller Zoom: amplia cenario e lutadores (a barra de vida fica como esta)
+        double zm = w.zoomOn ? std::max(1.0, std::min(2.5, w.zoomS)) : 1.0;
+        ZoomGfx zoomed(g, zm, std::max(0.0, std::min((double)g.width(), cx + w.zoomX * S)), std::max(0.0, std::min((double)g.height(), groundY - camY * S + w.zoomY * S)));
+        { Gfx& out = g; Gfx& g = zm > 1.0 ? (Gfx&)zoomed : out;
         auto bgFx = [&]() { if (w.bgT == 0) return; for (int q = 0; q < 3; q++) { g.fxMul[q] = w.bgMul[q]; g.fxAdd[q] = w.bgAdd[q] + (w.bgPer > 0 ? w.bgSin[q] * (float)sin(frame * 6.2831853 / w.bgPer) : 0.f); } };
         auto envRect = [&]() { g.rect(0, 0, g.width(), g.height(), w.envCol[0] / 255.f, w.envCol[1] / 255.f, w.envCol[2] / 255.f, 1); };
-        int gasp = 0; for (Char* x : w.ch) if (!x->dead) gasp |= x->asp; // AssertSpecial vale para a tela toda (inclusive dos helpers)
         if (gasp & 32) g.rect(0, 0, g.width(), g.height(), 0, 0, 0, 1);
         bgFx();
         for (int pass = 0; pass < 2; pass++) {
@@ -257,6 +261,7 @@ struct Game {
             }
         }
         g.fxReset(); if (w.envT != 0 && !w.envUnder) envRect();
+        out.fxReset(); out.clipL = out.clipT = -1e9; out.clipR = out.clipB = 1e9; }
         // HUD: a barra do proprio pacote (fight.def); sem ela, uma barra simples
         barsOff = (gasp & 8) != 0; if (barsOff && !lb.ok) {} else if (lb.ok) drawLifebar(g); else
         { double W = g.width(); double bw = W * 0.40;
@@ -278,7 +283,7 @@ struct Game {
             if (c.asp & 1) return; const Anim* an = c.curAnim(); if (!an || an->f.empty()) return; const AFrame& f = an->f[std::min<int>(c.animFrame, an->f.size() - 1)];
             int k = sff.find(f.g, f.n); if (k < 0) return; double sc = S * c.scaleX() * c.drawScale, syc = S * c.scaleY() * c.drawScale;
             const Char& rr = c.root ? *c.root : c; int k1 = sff.remappedPal(k, c.rsG, c.rsI, c.rdG, c.rdI); k = k1 != k ? k1 : sff.remapped(k, rr.rmG, rr.rmI);
-            double px = cx + (c.x - cam + f.x * c.facing) * S, py = groundY + (c.y + f.y) * S; double scx = sc * c.drawSX, scy = syc * c.drawSY;
+            double px = cx + (c.x + c.offX * c.facing - cam + f.x * c.facing) * S, py = groundY + (c.y + c.offY + f.y) * S; double scx = sc * c.drawSX, scy = syc * c.drawSY;
             int tr; double al; airTrans(f.trans, tr, al);
             if (c.ctrans == 3) tr = 0; else if (c.ctrans) { tr = c.ctrans; al = c.calpha; }
             // rastro: copias antigas, da mais velha para a mais nova

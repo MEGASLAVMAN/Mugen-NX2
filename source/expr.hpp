@@ -171,6 +171,14 @@ private:
             else rhs = (o == "**") ? expr(pr) : expr(pr + 1);
             auto b = std::make_unique<Node>(); b->k = Node::Bin; b->s = o;
             b->a.push_back(std::move(lhs)); b->a.push_back(std::move(rhs)); lhs = std::move(b);
+            // "timemod = d, r && ..." e "animelem = n, >= m && ...": o segundo valor e do gatilho, nao do && que vem depois
+            if (o == "=" && lhs->a[0]->k == Node::Call && (lhs->a[0]->s == "timemod" || lhs->a[0]->s == "animelem") && eat(",")) {
+                auto l = std::make_unique<Node>(); l->k = Node::List; l->a.push_back(std::move(lhs));
+                static const char* cmp[] = {"<=", ">=", "<", ">", "=", "!=", nullptr}; NP it;
+                for (int q = 0; cmp[q] && !it; q++) if (isop(cmp[q])) { it = std::make_unique<Node>(); it->k = Node::CmpTail; it->s = cmp[q]; p++; it->a.push_back(expr(8)); }
+                if (!it) it = expr(pr + 1);
+                l->a.push_back(std::move(it)); lhs = std::move(l);
+            }
         }
         return lhs;
     }

@@ -24,6 +24,20 @@ struct Gfx {
     void fxReset() { rot = 0; for (int i = 0; i < 3; i++) { fxMul[i] = 1; fxAdd[i] = 0; } }
 };
 
+// camera com zoom (controller Zoom): repassa o desenho ampliado em torno de (fx,fy)
+struct ZoomGfx : Gfx {
+    Gfx& b; double z, fx, fy;
+    ZoomGfx(Gfx& base, double zz, double x, double y) : b(base), z(zz), fx(x), fy(y) {}
+    double X(double x) const { return fx + (x - fx) * z; } double Y(double y) const { return fy + (y - fy) * z; }
+    void sync() { b.rot = rot; for (int i = 0; i < 3; i++) { b.fxMul[i] = fxMul[i]; b.fxAdd[i] = fxAdd[i]; }
+        b.clipL = clipL > -1e8 ? X(clipL) : clipL; b.clipR = clipR < 1e8 ? X(clipR) : clipR; b.clipT = clipT > -1e8 ? Y(clipT) : clipT; b.clipB = clipB < 1e8 ? Y(clipB) : clipB; }
+    void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override { sync(); b.sprite(s, k, X(x), Y(y), sx * z, sy * z, flipH, trans, alpha); }
+    void rect(double x, double y, double w, double h, float r, float g, float bl, float a) override { b.rect(X(x), Y(y), w * z, h * z, r, g, bl, a); }
+    void image(int id, const uint32_t* px, int w, int h, double x, double y, double dw, double dh, float r, float g, float bl, float a, double u0, double v0, double u1, double v1) override { b.image(id, px, w, h, X(x), Y(y), dw * z, dh * z, r, g, bl, a, u0, v0, u1, v1); }
+    void prewarm(Sff& s, int k) override { b.prewarm(s, k); }
+    int width() override { return b.width(); } int height() override { return b.height(); }
+};
+
 // "trans" de um quadro do .air (A, AS..D.., S)
 static inline void airTrans(const std::string& t0, int& tr, double& al) {
     tr = 0; al = 1.0; std::string t; for (char ch : t0) t += (char)tolower((unsigned char)ch); if (t.empty()) return;

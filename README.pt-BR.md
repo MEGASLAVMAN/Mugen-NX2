@@ -143,14 +143,14 @@ Somente MP3. As faixas repetem sozinhas.
 - A tela de seleção do screenpack não é usada; o jogo tem a sua. As barras de guarda e de atordoamento não são desenhadas.
 
 **Efeitos e golpes**
-- Controllers ignorados: `Zoom`, `Offset`, `GameMakeAnim`, `MakeDust` e `ForceFeedback`. `ReversalDef` ainda não foi implementado.
+- Controllers ignorados: `ForceFeedback`.
+- `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` e `MakeDust` são novos e ainda não foram comparados com o MUGEN de verdade.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
 
 **Modos e conteúdo**
 - Sem luta em equipe nem cooperativo.
 - Sem jogo online.
 - Sem histórias, aberturas e finais (storyboards).
-- A frase de vitória é genérica, não a de cada personagem.
 
 ## Compilar
 
