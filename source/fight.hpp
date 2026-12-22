@@ -758,7 +758,14 @@ inline void Char::exec(const Ctrl& c) {
         else if (pt == "front") { e.x = (facing > 0 ? W->scrR : W->scrL) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
         else if (pt == "back") { e.x = (facing > 0 ? W->scrL : W->scrR) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
         else { e.x = x + px * facing; e.y = y + py; e.facing = facing * I("facing", 1); e.bound = I("bindtime", 1); e.bx = px; e.by = py; }
-        if (auto n = P("space")) if (symText(n) == "screen") { e.scr = true; e.x = px; e.y = py; e.facing = I("facing", 1); e.bound = 0; }
+        std::string space = P("space") ? symText(P("space")) : "";
+        if (space == "screen") { e.scr = true; e.x = px; e.y = py; e.facing = I("facing", 1); e.bound = 0; }
+        else if (space != "stage" && (pt == "left" || pt == "right" || pt == "front" || pt == "back")) {
+            // MUGEN: posicao relativa a TELA (y contado do topo), nao ao chao
+            bool right = pt == "right" || (pt == "front" && facing > 0) || (pt == "back" && facing < 0);
+            e.scr = true; e.x = (right ? 320 : 0) + (pt == "back" && right ? -px : px); e.y = py; e.bound = 0;
+            e.facing = (pt == "back" ? facing : 1) * I("facing", 1);
+        }
         if (auto n = P("vel")) { e.vx = ev(listAt(n, 0)).d() * e.facing; if (listAt(n, 1)) e.vy = ev(listAt(n, 1)).d(); }
         if (auto n = P("accel")) { e.ax = ev(listAt(n, 0)).d() * e.facing; if (listAt(n, 1)) e.ay = ev(listAt(n, 1)).d(); }
         e.ang = D("angle"); e.removetime = I("removetime", -2); e.bindtime = I("bindtime", 1); e.ontop = I("ontop", 0) != 0; e.prio = I("sprpriority", 0);
