@@ -60,6 +60,7 @@ If you copy files over FTP, close the FTP server before launching the game.
 | ZL | a + b together (shortcut) |
 | - | start (in-fight) |
 | + | Pause |
+| Any attack button or − during the intro | Skip the character intros |
 
 The top row (Y, X, R) is x, y, z and the bottom row (B, A, ZR) is a, b, c, as on a pad in MUGEN. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or ZR; with enough power, Y casts Explosion.
 

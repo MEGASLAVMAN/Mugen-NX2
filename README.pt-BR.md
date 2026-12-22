@@ -58,6 +58,7 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 | ZL | a + b juntos (atalho) |
 | - | start (dentro da luta) |
 | + | Pausa |
+| Qualquer botão de ataque ou − na introdução | Pular a introdução dos personagens |
 
 Na tela, a fila de cima (Y, X, R) são os golpes x, y, z e a de baixo (B, A, ZR) são a, b, c, como num controle no MUGEN. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou ZR; com a barra cheia, Y solta a Explosão.
 
