@@ -21,7 +21,7 @@ struct StageEntry { std::string def, name; };
 
 struct App {
     enum St { MENU, OPTIONS, SELECT, STAGE, LOADING, FIGHT, PAUSE, RESULT } st = MENU;
-    enum Mode { ARCADE, VERSUS, TRAIN, WATCH, SURVIVAL } mode = ARCADE; int menuCur = 0, optCur = 0; std::vector<int> arc; int arcStep = 0; bool arcEnd = false, menuMus = false;
+    enum Mode { ARCADE, VERSUS, TRAIN, WATCH, SURVIVAL } mode = ARCADE; int menuCur = 0, optCur = 0; std::vector<int> arc; int arcStep = 0; bool arcEnd = false; int menuMus = 0; // 0 nada, 1 menu, 2 selecao, 3 vitoria
     // menu do pacote: uma tela pronta por opcao (data/menu.sff)
     struct Screen { std::vector<uint32_t> px; int w = 0, h = 0; } menuImg[7]; bool hasMenuImg = false; int survWins = 0; double survLife = 1.0;
     std::string base; std::vector<RosterEntry> roster; std::vector<StageEntry> stages;
@@ -33,9 +33,8 @@ struct App {
     unsigned rnd() { seed = seed * 1103515245u + 12345u; return (unsigned)(seed >> 8); }
 
     void init(const std::string& baseDir, FILE* log = nullptr) {
-        Game::commonSndPath() = baseDir + "data/fight.snd"; Game::musicRoot() = baseDir; Game::dataDir() = baseDir + "data/";
-        base = baseDir; lg = log; loadOpts();
-        { Sff m; if (m.open(base + "data/menu.sff")) { hasMenuImg = true; for (int i = 0; i < 7; i++) { int k = m.find(0, i); if (k < 0 || !m.decode(k, menuImg[i].px, menuImg[i].w, menuImg[i].h)) hasMenuImg = false; } } if (lg) fprintf(lg, "menu do pacote: %d\n", (int)hasMenuImg); }
+        Game::commonSndPath() = baseDir + "data/common.snd"; Game::musicRoot() = baseDir; Game::dataDir() = baseDir + "data/";
+        base = baseDir; lg = log; loadOpts(); loadMenuImg();
         for (auto& d : listDir(base + "chars", true)) {
             if (d == "Kirito") continue; std::string dir = base + "chars/" + d + "/"; std::string def = dir + d + ".def";
             struct stat sb; if (stat(def.c_str(), &sb) != 0) { auto fs = listDir(dir, false); def.clear(); for (auto& f : fs) if (lower(f).size() > 4 && lower(f).substr(lower(f).size() - 4) == ".def") { def = dir + f; break; } }
@@ -55,15 +54,26 @@ struct App {
             stages.push_back(s); }
         if (lg) fprintf(lg, "roster: %d personagens, %d cenarios\n", (int)roster.size(), (int)stages.size());
     }
+    void loadMenuImg() {
+        hasMenuImg = false; Sff m; bool ok = gOpts().lang && m.open(base + "data/menu_en.sff"); if (!ok) ok = m.open(base + "data/menu.sff");
+        if (ok) { hasMenuImg = true; for (int i = 0; i < 7; i++) { int k = m.find(0, i); if (k < 0 || !m.decode(k, menuImg[i].px, menuImg[i].w, menuImg[i].h)) hasMenuImg = false; } }
+        if (lg) fprintf(lg, "menu do pacote: %d\n", (int)hasMenuImg);
+    }
     void applyOpts() { if (mixer) { mixer->master = gOpts().sfx / 100.0f * 1.0f; mixer->mvol = gOpts().music / 100.0f; } }
-    void saveOpts() { FILE* f = fopen((base + "options.cfg").c_str(), "w"); if (!f) return; Opts& o = gOpts(); fprintf(f, "diff=%d\nsecs=%d\nlife=%d\nrounds=%d\nsfx=%d\nmusic=%d\n", o.diff, o.secs, o.lifePct, o.rounds, o.sfx, o.music); fclose(f); }
+    void saveOpts() { FILE* f = fopen((base + "options.cfg").c_str(), "w"); if (!f) return; Opts& o = gOpts(); fprintf(f, "diff=%d\nsecs=%d\nlife=%d\nrounds=%d\nsfx=%d\nmusic=%d\nlang=%d\n", o.diff, o.secs, o.lifePct, o.rounds, o.sfx, o.music, o.lang); fclose(f); }
     void loadOpts() { std::string t; if (!readFile(base + "options.cfg", t)) return; Opts& o = gOpts(); size_t p = 0; while (p < t.size()) { size_t e = t.find('\n', p); if (e == std::string::npos) e = t.size(); std::string ln = t.substr(p, e - p); p = e + 1; size_t q = ln.find('='); if (q == std::string::npos) continue; std::string k = ln.substr(0, q); int v = atoi(ln.c_str() + q + 1);
-            if (k == "diff") o.diff = std::max(1, std::min(8, v)); else if (k == "secs") o.secs = std::max(0, std::min(99, v)); else if (k == "life") o.lifePct = std::max(25, std::min(300, v)); else if (k == "rounds") o.rounds = std::max(1, std::min(3, v)); else if (k == "sfx") o.sfx = std::max(0, std::min(100, v)); else if (k == "music") o.music = std::max(0, std::min(100, v)); } }
-    void menuMusic() { if (!mixer || menuMus) return; std::string p = Game::dataDir() + "menu.mp3"; struct stat sb; if (stat(p.c_str(), &sb) == 0) mixer->playMusic(p); menuMus = true; }
-    void toMenu() { if (mixer) mixer->stopAll(); game.reset(); st = MENU; phase = 0; pick[0] = pick[1] = -1; menuMus = false; }
+            if (k == "diff") o.diff = std::max(1, std::min(8, v)); else if (k == "secs") o.secs = std::max(0, std::min(99, v)); else if (k == "life") o.lifePct = std::max(25, std::min(300, v)); else if (k == "rounds") o.rounds = std::max(1, std::min(3, v)); else if (k == "sfx") o.sfx = std::max(0, std::min(100, v)); else if (k == "music") o.music = std::max(0, std::min(100, v)); else if (k == "lang") o.lang = v != 0; } }
+    void menuMusic() { // musicas do pacote: menu.mp3, select.mp3 e win.mp3
+        if (!mixer) return; int want = st == RESULT ? 3 : (st == SELECT || st == STAGE ? 2 : 1); if (menuMus == want) return; menuMus = want;
+        auto has = [](const std::string& p) { struct stat sb; return stat(p.c_str(), &sb) == 0; };
+        std::string p = Game::dataDir() + (want == 3 ? "win.mp3" : want == 2 ? "select.mp3" : "menu.mp3");
+        if (!has(p)) { if (want == 3) return; p = Game::dataDir() + "menu.mp3"; if (!has(p)) return; }
+        mixer->playMusic(p, want != 3); } // vitoria toca uma vez (system.def: victory.bgm.loop = 0)
+    void toMenu() { if (mixer) mixer->stopAll(); game.reset(); st = MENU; phase = 0; pick[0] = pick[1] = -1; menuMus = 0; }
     static const char* quote(const std::string& name, int variant) {
         static const char* Q[] = {"Ainda falta muito para me alcancar.", "A luta acabou. Descanse.", "Foi um bom combate... para voce.", "Nao subestime o meu poder.", "Mais forte do que ontem, mais fraco que amanha. Eu venci.", "Treine mais e tente de novo.", "Esse e o resultado da minha determinacao.", "Minha vontade nao se quebra.", "Eu nao posso perder aqui.", "Que o destino decida o proximo duelo."};
-        unsigned h = 7; for (char c : name) h = h * 31 + (unsigned char)c; return Q[(h + variant) % 10]; }
+        static const char* E[] = {"You still have a long way to go.", "The fight is over. Rest now.", "That was a good battle... for you.", "Do not underestimate my power.", "Stronger than yesterday. I win.", "Train harder and try again.", "This is what determination looks like.", "My will cannot be broken.", "I cannot lose here.", "Let fate decide the next duel."};
+        unsigned h = 7; for (char c : name) h = h * 31 + (unsigned char)c; return gOpts().lang ? E[(h + variant) % 10] : Q[(h + variant) % 10]; }
     int nItems() const { return (int)roster.size() + 1; } // + aleatorio
 
     static void move(int& c, unsigned d, int n, int cols) {
@@ -78,7 +88,7 @@ struct App {
         std::string e; int s2 = stageCur; (void)s2;
         if (!game->load(roster[pick[0]].def, roster[pick[1]].def, stages[stageCur].def, e, palSel[0], palSel[1])) { err = e; errT = 240; toMenu(); if (lg) fprintf(lg, "ERRO: %s\n", e.c_str()); return; }
         game->mode = mode == TRAIN ? 1 : (mode == WATCH ? 2 : 0);
-        if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } game->startMusic(); applyOpts(); menuMus = false; st = FIGHT; if (lg) fprintf(lg, "partida pronta\n");
+        if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } game->startMusic(); applyOpts(); menuMus = 0; st = FIGHT; if (lg) fprintf(lg, "partida pronta\n");
     }
 
     void startArcadeFight() { pick[1] = arc[arcStep]; palSel[1] = 1; stageCur = rnd() % stages.size(); startMatch(); }
@@ -86,7 +96,7 @@ struct App {
     bool update(const Input& in) {
         tick++; if (tick == 1) applyOpts(); in2 = in.pad2; bool flushGfx = false; if (errT > 0) errT--;
         if (roster.empty()) { if (in.down[0] & (B_BACK | B_START)) quit = true; return false; }
-        if (st == MENU || st == OPTIONS || st == SELECT || st == STAGE) menuMusic();
+        if (st == MENU || st == OPTIONS || st == SELECT || st == STAGE || st == RESULT) menuMusic();
         if (st == MENU) {
             // quadros: 0 arcade, 1 survival, 2 watch, 3 versus, 4 treino, 5 options, 6 exit
             static const int up[7] = {3, 4, 6, 0, 1, 2, 5}, dn[7] = {3, 4, 5, 0, 1, 6, 2}, lf[7] = {2, 0, 1, 5, 3, 4, 4}, rt[7] = {1, 2, 0, 4, 5, 3, 3};
@@ -96,7 +106,7 @@ struct App {
                 static const int md[5] = {ARCADE, SURVIVAL, WATCH, VERSUS, TRAIN};
                 if (menuCur <= 4) { mode = (Mode)md[menuCur]; st = SELECT; phase = 0; pick[0] = pick[1] = -1; p2human = false; } else if (menuCur == 5) { st = OPTIONS; optCur = 0; } else quit = true; }
         } else if (st == OPTIONS) {
-            unsigned d = in.down[0]; Opts& o = gOpts(); const int N = 7;
+            unsigned d = in.down[0]; Opts& o = gOpts(); const int N = 8;
             if (d & B_UP) optCur = (optCur + N - 1) % N; if (d & B_DOWN) optCur = (optCur + 1) % N;
             int dir = (d & B_RIGHT) ? 1 : ((d & B_LEFT) ? -1 : 0);
             if (dir) { static const int secs[] = {30, 60, 99, 0}; static const int lifes[] = {50, 75, 100, 150, 200, 300};
@@ -106,8 +116,9 @@ struct App {
                 else if (optCur == 3) o.rounds = std::max(1, std::min(3, o.rounds + dir));
                 else if (optCur == 4) o.music = std::max(0, std::min(100, o.music + 10 * dir));
                 else if (optCur == 5) o.sfx = std::max(0, std::min(100, o.sfx + 10 * dir));
+                else if (optCur == 6) { o.lang = !o.lang; loadMenuImg(); flushGfx = true; }
                 applyOpts(); }
-            if ((d & B_BACK) || ((d & B_OK) && optCur == 6)) { saveOpts(); st = MENU; }
+            if ((d & B_BACK) || ((d & B_OK) && optCur == 7)) { saveOpts(); st = MENU; }
         } else if (st == SELECT) {
             int who = (phase == 1 && in.pad2 && p2human) ? 1 : 0; unsigned d = in.down[who];
             if (mode == VERSUS && phase == 1 && (in.down[0] & B_START) && in.pad2) p2human = !p2human;
@@ -142,7 +153,7 @@ struct App {
                 flushGfx = true;
                 if (mode == SURVIVAL && game->winner == 0) { Char& c = game->pl[0].c; survLife = std::min(1.0, (double)std::max(0, c.life) / c.lifemax + 0.3); survWins++; startSurvivalFight(); }
                 else if (mode == ARCADE && game->winner == 0 && !arcEnd) { arcStep++; startArcadeFight(); }
-                else if (mode == VERSUS) { { if (mixer) mixer->stopAll(); game.reset(); } st = SELECT; phase = 0; pick[0] = pick[1] = -1; menuMus = false; }
+                else if (mode == VERSUS) { { if (mixer) mixer->stopAll(); game.reset(); } st = SELECT; phase = 0; pick[0] = pick[1] = -1; menuMus = 0; }
                 else toMenu(); }
         }
         return flushGfx;
@@ -166,47 +177,47 @@ struct App {
         if (st == FIGHT || st == PAUSE || st == RESULT) {
             if (game) game->render(g);
             if (st == FIGHT && mode == ARCADE) Text::draw(g, "ARCADE " + std::to_string(arcStep + 1) + "/" + std::to_string(arc.size()), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
-            if (st == FIGHT && mode == SURVIVAL) Text::draw(g, "SURVIVAL  -  VITORIAS: " + std::to_string(survWins), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
-            if (st == FIGHT && mode == TRAIN) Text::draw(g, "TREINO  (+: PAUSA)", W / 2, 62, 18, 0.5f, 1, 0.6f, 1, 1);
-            if (st == PAUSE) { g.rect(0, 0, W, H, 0, 0, 0, 0.6f); Text::draw(g, "PAUSADO", W / 2, H * 0.22, 64, 1, 0.9f, 0.2f, 1, 1);
-                const char* it[3] = {"RETOMAR", "MENU PRINCIPAL", "SAIR PARA O HBMENU"}; for (int i = 0; i < 3; i++) { bool s = i == pauseCur; Text::draw(g, it[i], W / 2, H * 0.40 + i * 70, 44, s ? 1.0f : 0.7f, s ? 0.85f : 0.7f, s ? 0.2f : 0.7f, 1, 1); if (s) g.rect(W / 2 - 280, H * 0.40 + i * 70 + 18, 14, 14, 1, 0.85f, 0.2f, 1); } }
+            if (st == FIGHT && mode == SURVIVAL) Text::draw(g, tr("SURVIVAL  -  VITORIAS: ", "SURVIVAL  -  WINS: ") + std::to_string(survWins), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
+            if (st == FIGHT && mode == TRAIN) Text::draw(g, tr("TREINO  (+: PAUSA)", "TRAINING  (+: PAUSE)"), W / 2, 62, 18, 0.5f, 1, 0.6f, 1, 1);
+            if (st == PAUSE) { g.rect(0, 0, W, H, 0, 0, 0, 0.6f); Text::draw(g, tr("PAUSADO", "PAUSED"), W / 2, H * 0.22, 64, 1, 0.9f, 0.2f, 1, 1);
+                const char* it[3] = {tr("RETOMAR", "RESUME"), tr("MENU PRINCIPAL", "MAIN MENU"), tr("SAIR PARA O HBMENU", "EXIT TO HBMENU")}; for (int i = 0; i < 3; i++) { bool s = i == pauseCur; Text::draw(g, it[i], W / 2, H * 0.40 + i * 70, 44, s ? 1.0f : 0.7f, s ? 0.85f : 0.7f, s ? 0.2f : 0.7f, 1, 1); if (s) g.rect(W / 2 - 280, H * 0.40 + i * 70 + 18, 14, 14, 1, 0.85f, 0.2f, 1); } }
             if (st == RESULT && game) { int wi = game->winner; auto& c = game->pl[wi].c; std::string nm = game->pl[wi].cd.displayName.empty() ? c.name : game->pl[wi].cd.displayName;
                 g.rect(0, 0, W, H, 0, 0, 0, 0.55f); g.rect(0, H * 0.18, W, H * 0.64, 0, 0, 0, 0.7f); g.rect(0, H * 0.18, W, 4, 0.9f, 0.1f, 0.15f, 1); g.rect(0, H * 0.82 - 4, W, 4, 0.9f, 0.1f, 0.15f, 1);
                 if (pick[wi] >= 0) portrait(g, pick[wi], W * 0.10, H * 0.26, H * 0.46);
-                std::string head = mode == ARCADE ? (wi == 0 ? (arcEnd ? "ARCADE COMPLETO!" : "VITORIA!") : "FIM DE JOGO") : "JOGADOR " + std::to_string(wi + 1) + " VENCEU!";
-                if (mode == WATCH) head = nm + " VENCEU!";
-                if (mode == SURVIVAL) head = wi == 0 ? "VITORIA " + std::to_string(survWins + 1) + "!" : "FIM: " + std::to_string(survWins) + (survWins == 1 ? " VITORIA" : " VITORIAS");
+                std::string head = mode == ARCADE ? (wi == 0 ? (arcEnd ? tr("ARCADE COMPLETO!", "ARCADE CLEAR!") : tr("VITORIA!", "VICTORY!")) : tr("FIM DE JOGO", "GAME OVER")) : tr("JOGADOR ", "PLAYER ") + std::to_string(wi + 1) + tr(" VENCEU!", " WINS!");
+                if (mode == WATCH) head = nm + tr(" VENCEU!", " WINS!");
+                if (mode == SURVIVAL) head = wi == 0 ? tr("VITORIA ", "WIN ") + std::to_string(survWins + 1) + "!" : tr("FIM: ", "END: ") + std::to_string(survWins) + (survWins == 1 ? tr(" VITORIA", " WIN") : tr(" VITORIAS", " WINS"));
                 Text::draw(g, head, W * 0.58, H * 0.24, 54, 1, 0.9f, 0.2f, 1, 1); Text::draw(g, nm, W * 0.58, H * 0.38, 46, 1, 1, 1, 1, 1);
                 Text::draw(g, std::string("\"") + quote(nm, game->roundNo) + "\"", W * 0.58, H * 0.52, 26, 0.85f, 0.9f, 1, 1, 1);
                 Text::draw(g, std::to_string(game->wins[0]) + "  x  " + std::to_string(game->wins[1]), W * 0.58, H * 0.62, 34, 0.8f, 0.8f, 0.8f, 1, 1);
-                if (resultT > 120) Text::draw(g, (mode == ARCADE && wi == 0 && !arcEnd) || (mode == SURVIVAL && wi == 0) ? "A: PROXIMO OPONENTE" : "A: CONTINUAR", W * 0.58, H * 0.72, 22, 0.8f, 0.8f, 0.8f, 1, 1); }
+                if (resultT > 120) Text::draw(g, (mode == ARCADE && wi == 0 && !arcEnd) || (mode == SURVIVAL && wi == 0) ? tr("A: PROXIMO OPONENTE", "A: NEXT OPPONENT") : tr("A: CONTINUAR", "A: CONTINUE"), W * 0.58, H * 0.72, 22, 0.8f, 0.8f, 0.8f, 1, 1); }
             return;
         }
         if (st == MENU && hasMenuImg) {
             Screen& m = menuImg[menuCur]; g.image(2000 + menuCur, m.px.data(), m.w, m.h, 0, 0, W, H, 1, 1, 1, 1, 0, 0, 1, 1);
-            if (errT > 0) { g.rect(0, H / 2 - 50, W, 100, 0.5f, 0, 0, 0.9f); Text::draw(g, "ERRO: " + err, W / 2, H / 2 - 24, 24, 1, 1, 1, 1, 1); }
+            if (errT > 0) { g.rect(0, H / 2 - 50, W, 100, 0.5f, 0, 0, 0.9f); Text::draw(g, tr("ERRO: ", "ERROR: ") + err, W / 2, H / 2 - 24, 24, 1, 1, 1, 1, 1); }
             return; }
         bg(g);
         Text::draw(g, "MUGEN-NX2", 30, 8, 44, 1, 1, 1, 1); Text::draw(g, "SWITCH 2  -  MEGASLAVMAN", W - 30, 22, 22, 0.7f, 0.8f, 1, 1, 2);
         if (st == MENU) {
-            static const char* it[7] = {"ARCADE", "SURVIVAL", "WATCH", "VERSUS", "TREINO", "OPCOES", "SAIR"};
+            const char* it[7] = {"ARCADE", "SURVIVAL", "WATCH", "VERSUS", tr("TREINO", "TRAINING"), tr("OPCOES", "OPTIONS"), tr("SAIR", "EXIT")};
             for (int i = 0; i < 7; i++) { bool s = i == menuCur; double y = H * 0.16 + i * 74; if (s) g.rect(W / 2 - 300, y - 8, 600, 66, 0.9f, 0.15f, 0.2f, 0.85f); Text::draw(g, it[i], W / 2, y, 44, 1, 1, 1, s ? 1.0f : 0.7f, 1); }
             return; }
         if (st == OPTIONS) {
-            Opts& o = gOpts(); Text::draw(g, "OPCOES", W / 2, 90, 44, 1, 0.9f, 0.2f, 1, 1);
-            std::string v[7] = {std::to_string(o.diff) + " / 8", o.secs ? std::to_string(o.secs) + " S" : "SEM LIMITE", std::to_string(o.lifePct) + "%", std::to_string(o.rounds) + (o.rounds == 1 ? " ROUND" : " ROUNDS"), std::to_string(o.music) + "%", std::to_string(o.sfx) + "%", ""};
-            static const char* nm[7] = {"DIFICULDADE", "TEMPO DO ROUND", "VIDA", "ROUNDS PARA VENCER", "VOLUME MUSICA", "VOLUME EFEITOS", "VOLTAR"};
-            for (int i = 0; i < 7; i++) { bool s = i == optCur; double y = 170 + i * 66; if (s) g.rect(W / 2 - 400, y - 6, 800, 56, 0.9f, 0.15f, 0.2f, 0.85f); Text::draw(g, nm[i], W / 2 - 370, y, 32, 1, 1, 1, s ? 1.0f : 0.75f, 0); Text::draw(g, i < 6 ? "< " + v[i] + " >" : v[i], W / 2 + 370, y, 32, 1, 0.9f, 0.3f, s ? 1.0f : 0.8f, 2); }
-            Text::draw(g, "CIMA/BAIXO: ESCOLHER    ESQ/DIR: MUDAR    B: VOLTAR", W / 2, H - 48, 22, 0.8f, 0.8f, 0.8f, 1, 1); return; }
-        if (st == LOADING) { Text::draw(g, "CARREGANDO...", W / 2, H / 2 - 40, 64, 1, 1, 1, 1, 1); if (pick[0] >= 0 && pick[1] >= 0) Text::draw(g, roster[pick[0]].label + "  X  " + roster[pick[1]].label, W / 2, H / 2 + 50, 34, 0.9f, 0.85f, 0.3f, 1, 1); return; }
+            Opts& o = gOpts(); Text::draw(g, tr("OPCOES", "OPTIONS"), W / 2, 90, 44, 1, 0.9f, 0.2f, 1, 1);
+            std::string v[8] = {std::to_string(o.diff) + " / 8", o.secs ? std::to_string(o.secs) + " S" : tr("SEM LIMITE", "NO LIMIT"), std::to_string(o.lifePct) + "%", std::to_string(o.rounds) + (o.rounds == 1 ? " ROUND" : " ROUNDS"), std::to_string(o.music) + "%", std::to_string(o.sfx) + "%", o.lang ? "ENGLISH" : "PORTUGUES", ""};
+            const char* nm[8] = {tr("DIFICULDADE", "DIFFICULTY"), tr("TEMPO DO ROUND", "ROUND TIME"), tr("VIDA", "LIFE"), tr("ROUNDS PARA VENCER", "ROUNDS TO WIN"), tr("VOLUME MUSICA", "MUSIC VOLUME"), tr("VOLUME EFEITOS", "SOUND VOLUME"), "IDIOMA / LANGUAGE", tr("VOLTAR", "BACK")};
+            for (int i = 0; i < 8; i++) { bool s = i == optCur; double y = 150 + i * 62; if (s) g.rect(W / 2 - 400, y - 6, 800, 56, 0.9f, 0.15f, 0.2f, 0.85f); Text::draw(g, nm[i], W / 2 - 370, y, 32, 1, 1, 1, s ? 1.0f : 0.75f, 0); Text::draw(g, i < 7 ? "< " + v[i] + " >" : v[i], W / 2 + 370, y, 32, 1, 0.9f, 0.3f, s ? 1.0f : 0.8f, 2); }
+            Text::draw(g, tr("CIMA/BAIXO: ESCOLHER    ESQ/DIR: MUDAR    B: VOLTAR", "UP/DOWN: SELECT    LEFT/RIGHT: CHANGE    B: BACK"), W / 2, H - 48, 22, 0.8f, 0.8f, 0.8f, 1, 1); return; }
+        if (st == LOADING) { Text::draw(g, tr("CARREGANDO...", "LOADING..."), W / 2, H / 2 - 40, 64, 1, 1, 1, 1, 1); if (pick[0] >= 0 && pick[1] >= 0) Text::draw(g, roster[pick[0]].label + "  X  " + roster[pick[1]].label, W / 2, H / 2 + 50, 34, 0.9f, 0.85f, 0.3f, 1, 1); return; }
         if (st == STAGE) {
-            Text::draw(g, "ESCOLHA O CENARIO", W / 2, 90, 40, 1, 0.9f, 0.2f, 1, 1);
+            Text::draw(g, tr("ESCOLHA O CENARIO", "CHOOSE THE STAGE"), W / 2, 90, 40, 1, 0.9f, 0.2f, 1, 1);
             int n = (int)stages.size() + 1; int vis = 11; int top = std::max(0, std::min(stageCur - vis / 2, n - vis));
-            for (int i = top; i < std::min(n, top + vis); i++) { bool s = i == stageCur; double y = 150 + (i - top) * 46; std::string nm = i < (int)stages.size() ? stages[i].name : "ALEATORIO";
+            for (int i = top; i < std::min(n, top + vis); i++) { bool s = i == stageCur; double y = 150 + (i - top) * 46; std::string nm = i < (int)stages.size() ? stages[i].name : tr("ALEATORIO", "RANDOM");
                 if (s) g.rect(W / 2 - 330, y - 4, 660, 44, 0.9f, 0.15f, 0.2f, 0.85f);
                 Text::draw(g, nm, W / 2, y, 30, 1, 1, 1, s ? 1.0f : 0.75f, 1); }
             if (top > 0) Text::draw(g, "^", W / 2, 120, 26, 1, 1, 1, 1, 1); if (top + vis < n) Text::draw(g, "v", W / 2, 150 + vis * 46, 26, 1, 1, 1, 1, 1);
-            Text::draw(g, "A: JOGAR     B: VOLTAR", W / 2, H - 50, 24, 0.8f, 0.8f, 0.8f, 1, 1); return; }
+            Text::draw(g, tr("A: JOGAR     B: VOLTAR", "A: PLAY     B: BACK"), W / 2, H - 50, 24, 0.8f, 0.8f, 0.8f, 1, 1); return; }
         // SELECT
         int n = nItems(); double cell = 100, gx = (W - cols * cell) / 2, gy = 80;
         // rolagem: no maximo 5 linhas na tela (assim cabem personagens novos)
@@ -221,16 +232,16 @@ struct App {
         // painel inferior
         double py = gy + std::min(rows, VIS) * cell + 8;
         if (top > 0) Text::draw(g, "^", gx - 30, gy + 10, 30, 1, 0.85f, 0.2f, 1, 1); if (top + VIS < rows) Text::draw(g, "v", gx - 30, gy + VIS * cell - 40, 30, 1, 0.85f, 0.2f, 1, 1);
-        for (int p = 0; p < 2; p++) { double x = p == 0 ? 40 : W - 40; int idx = (p == 0 ? (phase == 0 ? cur[0] : pick[0]) : (phase == 1 ? cur[1] : -1)); std::string nm = idx < 0 ? "-" : (idx >= (int)roster.size() ? "ALEATORIO" : roster[idx].label);
+        for (int p = 0; p < 2; p++) { double x = p == 0 ? 40 : W - 40; int idx = (p == 0 ? (phase == 0 ? cur[0] : pick[0]) : (phase == 1 ? cur[1] : -1)); std::string nm = idx < 0 ? "-" : (idx >= (int)roster.size() ? tr("ALEATORIO", "RANDOM") : roster[idx].label);
             float r = p == 0 ? 1.0f : 0.3f, gg = p == 0 ? 0.35f : 0.6f, b = p == 0 ? 0.35f : 1.0f;
-            std::string who = mode == WATCH ? (p == 0 ? "CPU 1" : "CPU 2") : (p == 0 ? "JOGADOR 1" : (mode == TRAIN ? "BONECO" : (p2human ? "JOGADOR 2" : "CPU")));
+            std::string who = mode == WATCH ? (p == 0 ? "CPU 1" : "CPU 2") : (p == 0 ? tr("JOGADOR 1", "PLAYER 1") : (mode == TRAIN ? tr("BONECO", "DUMMY") : (p2human ? tr("JOGADOR 2", "PLAYER 2") : "CPU")));
             Text::draw(g, who, x, py, 22, r, gg, b, 1, p == 0 ? 0 : 2); Text::draw(g, nm, x, py + 26, 34, 1, 1, 1, 1, p == 0 ? 0 : 2);
-            if (idx >= 0 && idx < (int)roster.size() && roster[idx].npal > 0) Text::draw(g, "COR " + std::to_string(palSel[p]) + "/" + std::to_string(roster[idx].npal) + "  (L/R)", x, py + 66, 20, 0.8f, 0.8f, 0.8f, 1, p == 0 ? 0 : 2); }
-        static const char* mn[5] = {"ARCADE", "VERSUS", "TREINO", "WATCH", "SURVIVAL"}; Text::draw(g, mn[mode], W / 2, 14, 30, 1, 0.9f, 0.3f, 1, 1);
-        std::string hint = (mode == ARCADE || mode == SURVIVAL) ? "ESCOLHA SEU PERSONAGEM  -  A: CONFIRMAR   L/R: COR   B: VOLTAR" : mode == WATCH ? (phase == 0 ? "ESCOLHA A CPU 1  -  A: CONFIRMAR   B: VOLTAR" : "ESCOLHA A CPU 2  -  A: CONFIRMAR   B: VOLTAR") : mode == TRAIN && phase == 1 ? "ESCOLHA O BONECO DE TREINO  -  A: CONFIRMAR   B: VOLTAR" : phase == 0 ? "ESCOLHA O JOGADOR 1  -  A: CONFIRMAR   L/R: COR   B: VOLTAR" : (p2human ? "JOGADOR 2 ESCOLHE  -  A: CONFIRMAR   B: VOLTAR" : (in2 ? "ESCOLHA O ADVERSARIO (CPU)  -  A: CONFIRMAR   +: TROCAR PARA 2 JOGADORES" : "ESCOLHA O ADVERSARIO (CPU)  -  A: CONFIRMAR   B: VOLTAR"));
+            if (idx >= 0 && idx < (int)roster.size() && roster[idx].npal > 0) Text::draw(g, tr("COR ", "COLOR ") + std::to_string(palSel[p]) + "/" + std::to_string(roster[idx].npal) + "  (L/R)", x, py + 66, 20, 0.8f, 0.8f, 0.8f, 1, p == 0 ? 0 : 2); }
+        const char* mn[5] = {"ARCADE", "VERSUS", tr("TREINO", "TRAINING"), "WATCH", "SURVIVAL"}; Text::draw(g, mn[mode], W / 2, 14, 30, 1, 0.9f, 0.3f, 1, 1);
+        std::string hint = (mode == ARCADE || mode == SURVIVAL) ? tr("ESCOLHA SEU PERSONAGEM  -  A: CONFIRMAR   L/R: COR   B: VOLTAR", "CHOOSE YOUR CHARACTER  -  A: CONFIRM   L/R: COLOR   B: BACK") : mode == WATCH ? (phase == 0 ? tr("ESCOLHA A CPU 1  -  A: CONFIRMAR   B: VOLTAR", "CHOOSE CPU 1  -  A: CONFIRM   B: BACK") : tr("ESCOLHA A CPU 2  -  A: CONFIRMAR   B: VOLTAR", "CHOOSE CPU 2  -  A: CONFIRM   B: BACK")) : mode == TRAIN && phase == 1 ? tr("ESCOLHA O BONECO DE TREINO  -  A: CONFIRMAR   B: VOLTAR", "CHOOSE THE TRAINING DUMMY  -  A: CONFIRM   B: BACK") : phase == 0 ? tr("ESCOLHA O JOGADOR 1  -  A: CONFIRMAR   L/R: COR   B: VOLTAR", "CHOOSE PLAYER 1  -  A: CONFIRM   L/R: COLOR   B: BACK") : (p2human ? tr("JOGADOR 2 ESCOLHE  -  A: CONFIRMAR   B: VOLTAR", "PLAYER 2 CHOOSES  -  A: CONFIRM   B: BACK") : (in2 ? tr("ESCOLHA O ADVERSARIO (CPU)  -  A: CONFIRMAR   +: TROCAR PARA 2 JOGADORES", "CHOOSE THE OPPONENT (CPU)  -  A: CONFIRM   +: SWITCH TO 2 PLAYERS") : tr("ESCOLHA O ADVERSARIO (CPU)  -  A: CONFIRMAR   B: VOLTAR", "CHOOSE THE OPPONENT (CPU)  -  A: CONFIRM   B: BACK")));
         Text::draw(g, hint, W / 2, H - 38, 20, 0.75f, 0.8f, 0.9f, 1, 1);
         
-        if (errT > 0) { g.rect(0, H / 2 - 50, W, 100, 0.5f, 0, 0, 0.9f); Text::draw(g, "ERRO: " + err, W / 2, H / 2 - 24, 24, 1, 1, 1, 1, 1); }
+        if (errT > 0) { g.rect(0, H / 2 - 50, W, 100, 0.5f, 0, 0, 0.9f); Text::draw(g, tr("ERRO: ", "ERROR: ") + err, W / 2, H / 2 - 24, 24, 1, 1, 1, 1, 1); }
     }
 };
 

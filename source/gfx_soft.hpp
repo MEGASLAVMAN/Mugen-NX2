@@ -15,10 +15,11 @@ struct SoftGfx : Gfx {
         for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) { uint32_t& d = fb[j * W + i]; int dr = d & 255, dg = (d >> 8) & 255, db = (d >> 16) & 255; dr = dr + (r * 255 - dr) * a; dg = dg + (g * 255 - dg) * a; db = db + (b * 255 - db) * a; d = 0xFF000000u | (db << 16) | (dg << 8) | dr; }
     }
     void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override {
+        if (trans >= 1000) { sprite(s, k, x, y, sx, sy, flipH, 3, 1.0 - (trans - 1000) / 256.0); sprite(s, k, x, y, sx, sy, flipH, 1, alpha); return; }
         Tex& t = tex(s, k); k &= 0xFFFFF; if (!t.ok) return; const SprNode& sn = s.spr[k]; int ax = sn.x, ay = sn.y; // eixo do proprio sprite
         double w = t.w * sx, h = t.h * sy; double left = flipH ? x - (t.w - ax) * sx : x - ax * sx, top = y - ay * sy;
         double ca = cos(rot), sa = sin(rot); bool rt = rot != 0; double R = rt ? sqrt(w * w + h * h) + std::fabs(left - x) + std::fabs(top - y) : 0;
-        int x0 = rt ? std::max(0, (int)(x - R)) : std::max(0, (int)floor(left)), x1 = rt ? std::min(W, (int)(x + R)) : std::min(W, (int)ceil(left + w)), y0 = rt ? std::max(0, (int)(y - R)) : std::max(0, (int)floor(top)), y1 = rt ? std::min(H, (int)(y + R)) : std::min(H, (int)ceil(top + h));
+        double ylo = std::min(top, top + h), yhi = std::max(top, top + h); /* sy negativo = espelhado (sombra) */ int x0 = rt ? std::max(0, (int)(x - R)) : std::max(0, (int)floor(left)), x1 = rt ? std::min(W, (int)(x + R)) : std::min(W, (int)ceil(left + w)), y0 = rt ? std::max(0, (int)(y - R)) : std::max(0, (int)floor(ylo)), y1 = rt ? std::min(H, (int)(y + R)) : std::min(H, (int)ceil(yhi));
         for (int j = y0; j < y1; j++) {
             for (int i = x0; i < x1; i++) {
                 double px = i + 0.5, py = j + 0.5; if (rt) { double dx = px - x, dy = py - y; px = x + dx * ca - dy * sa; py = y + dx * sa + dy * ca; }
@@ -26,7 +27,8 @@ struct SoftGfx : Gfx {
                 uint32_t p = t.px[(size_t)v * t.w + u]; int pa = p >> 24; if (!pa) continue; uint32_t& d = fb[j * W + i];
                 int sr = p & 255, sg = (p >> 8) & 255, sb = (p >> 16) & 255; sr = std::max(0, std::min(255, (int)(sr * fxMul[0] + fxAdd[0] * 255))); sg = std::max(0, std::min(255, (int)(sg * fxMul[1] + fxAdd[1] * 255))); sb = std::max(0, std::min(255, (int)(sb * fxMul[2] + fxAdd[2] * 255)));
                 int dr = d & 255, dg = (d >> 8) & 255, db = (d >> 16) & 255;
-                if (trans == 1) { dr = std::min(255, dr + (int)(sr * alpha * pa / 255)); dg = std::min(255, dg + (int)(sg * alpha * pa / 255)); db = std::min(255, db + (int)(sb * alpha * pa / 255)); }
+                if (trans == 3) { double f = 1.0 - alpha * pa / 255; dr = (int)(dr * f); dg = (int)(dg * f); db = (int)(db * f); }
+                else if (trans == 1) { dr = std::min(255, dr + (int)(sr * alpha * pa / 255)); dg = std::min(255, dg + (int)(sg * alpha * pa / 255)); db = std::min(255, db + (int)(sb * alpha * pa / 255)); }
                 else if (trans == 2) { dr = std::max(0, dr - (int)(sr * pa / 255)); dg = std::max(0, dg - (int)(sg * pa / 255)); db = std::max(0, db - (int)(sb * pa / 255)); }
                 else { double a2 = alpha * pa / 255.0; dr += (sr - dr) * a2; dg += (sg - dg) * a2; db += (sb - db) * a2; }
                 d = 0xFF000000u | (db << 16) | (dg << 8) | dr; } }

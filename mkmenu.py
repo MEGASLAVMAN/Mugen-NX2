@@ -2,6 +2,7 @@
 import io, os, struct, sys
 from PIL import Image, ImageDraw, ImageFont
 src, outp, prev = sys.argv[1], sys.argv[2], sys.argv[3]   # pasta com os .pam, saida, png de conferencia
+EN = len(sys.argv) > 4 and sys.argv[4] == 'en'            # menu_en.sff
 def load(p):
     b = open(p, 'rb').read(); i = b.index(b'ENDHDR\n') + 7
     h = dict(l.split(' ', 1) for l in b[:i].decode().split('\n') if ' ' in l)
@@ -30,7 +31,7 @@ def overlay(S=2):
     for x, letter in ((420, 'A'), (532, 'B')):
         d.ellipse(P([(x - 28, cy - 28), (x + 28, cy + 28)]), fill=W)
         d.text((x * S, cy * S), letter, font=ImageFont.truetype(B, 34 * S), anchor='mm', fill=K)
-    for x, t in ((298, 'COMANDOS'), (420, 'CONFIRMAR'), (532, 'VOLTAR')):
+    for x, t in ((298, 'CONTROLS' if EN else 'COMANDOS'), (420, 'CONFIRM' if EN else 'CONFIRMAR'), (532, 'BACK' if EN else 'VOLTAR')):
         d.text((x * S, 678 * S), t, font=ImageFont.truetype(F, 16 * S), anchor='mm', fill=W)
     return o.resize((1280, 720), Image.LANCZOS)
 ov = overlay(); imgs = []

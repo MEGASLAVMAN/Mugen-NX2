@@ -212,6 +212,8 @@ inline void addConsts(CharData& cd, const std::string& cnsText) {
             else { cd.consts[base + ".x"] = mk(parts[0]); cd.consts[base + ".y"] = mk(parts[1]); if (parts.size() > 2) cd.consts[base + ".z"] = mk(parts[2]); cd.consts[base] = mk(parts[0]); }
         }
     }
+    // nomes usados nos estados: velocity.jump.y = componente y de jump.neu (idem airjump)
+    for (const char* k : {"velocity.jump", "velocity.airjump"}) { auto it = cd.consts.find(std::string(k) + ".neu.y"); if (it != cd.consts.end()) { Val v = it->second; cd.consts[std::string(k) + ".y"] = v; } }
     if (cd.consts.count("size.xscale")) cd.xscale = cd.consts["size.xscale"].d();
     if (cd.consts.count("size.yscale")) cd.yscale = cd.consts["size.yscale"].d();
 }

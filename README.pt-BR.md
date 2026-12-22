@@ -48,16 +48,20 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 | Switch 2 | Botão no MUGEN |
 |---|---|
 | Direcional ou analógico esquerdo | Andar, pular, agachar |
-| Y | a |
-| X | b |
-| R | c |
-| B | x |
-| A | y |
-| L | z |
+| B | a |
+| A | b |
+| ZR (ou ZL) | c |
+| Y | x |
+| X | y |
+| R (ou L) | z |
 | - | start (dentro da luta) |
 | + | Pausa |
 
+Na tela, a fila de cima (Y, X, R) são os golpes x, y, z e a de baixo (B, A, ZR) são a, b, c, como num controle no MUGEN. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou ZR; com a barra cheia, Y solta a Explosão.
+
 Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás.
+
+Músicas: cada cenário toca a sua; o menu usa `data/menu.mp3`, a seleção `data/select.mp3` e a tela de vitória `data/win.mp3`.
 
 ## Como funciona
 
@@ -90,7 +94,7 @@ O `.def` do cenário define as camadas do fundo e a música.
   chars/      uma pasta por personagem
   stages/     arquivos .def e .sff dos cenários
   sound/      músicas dos cenários (.mp3)
-  data/       fight.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
+  data/       fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
 ```
 
 ## Adicionar personagens
@@ -121,6 +125,8 @@ O caminho é contado a partir de `/switch/Mugen-NX2/`.
 
 Somente MP3. As faixas repetem sozinhas.
 
+**Narrador e sons:** o narrador vem de `data/fight.snd` (Round 1 a 3, Fight, K.O.), os sons de golpe de `data/common.snd` e as vozes do `.snd` de cada personagem, como no MUGEN.
+
 ## Limitações
 
 É um motor próprio e ainda incompleto. O que falta:
@@ -132,7 +138,7 @@ Somente MP3. As faixas repetem sozinhas.
 - A barra de vida e a tela de seleção do screenpack não são usadas; o jogo tem as suas.
 
 **Efeitos e golpes**
-- Controllers ignorados: `AfterImage`, `AfterImageTime`, `BGPalFX`, `EnvColor`, `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `FallEnvShake`, `GameMakeAnim`, `MakeDust`, `StopSnd`, `ForceFeedback` e `RemapPal` no personagem.
+- Controllers ignorados: `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `GameMakeAnim`, `MakeDust`, `StopSnd` e `ForceFeedback`.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
 
 **Modos e conteúdo**
@@ -140,7 +146,7 @@ Somente MP3. As faixas repetem sozinhas.
 - Sem jogo online.
 - Sem histórias, aberturas e finais (storyboards).
 - A frase de vitória é genérica, não a de cada personagem.
-- Textos do jogo somente em português.
+- Não dá para pular as introduções.
 
 ## Compilar
 

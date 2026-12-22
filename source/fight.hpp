@@ -1,6 +1,7 @@
 #include <map>
 // Motor de luta MUGEN: personagem, gatilhos, controladores, golpes, mundo (C++17)
 #pragma once
+#include <deque>
 #include <memory>
 #include "data.hpp"
 #include <array>
@@ -31,9 +32,11 @@ struct HitDef {
     int p1stateno = -1, p2stateno = -1; int p2facing = 0;
     int numHits = 1; int id = 0, chainid = -1; int givePowerHit = 0, givePowerGuard = 0, getPowerHit = 0, getPowerGuard = 0;
     int hitsDone = 0; double guardDist = 0; int kill = 1, guardKill = 1;
+    int esT = 0, esF = 60, fsT = 0, fsF = 60; double esA = -4, esP = 0, fsA = -4, fsP = 0; // envshake do golpe e da queda
 };
 
 struct GetHit {
+    int fsT = 0, fsF = 60; double fsA = -4, fsP = 0; // fall.envshake
     int damage = 0, hitshake = 0, hittime = 0, slidetime = 0, ctrltime = 0, animtype = 0, groundtype = 1, airtype = 1;
     double xvel = 0, yvel = 0, yaccel = 0.35; int hitid = 0, chainid = -1, guarded = 0, fall = 0;
     double fallXvel = 0, fallYvel = -4.5; int fallRecover = 1, fallRecoverTime = 4; int isbound = 0; int fallDamage = 0;
@@ -41,7 +44,13 @@ struct GetHit {
 
 struct Hist { int mask = 0; int facing = 1; };
 
+// rastro (AfterImage): uma copia do quadro desenhado
+struct AiFrame { int g, n; double x, y, sx, sy, ang; bool flip; };
+
 struct Char {
+    bool born = false; // helper so aparece depois do primeiro tick
+    int aiT = 0, aiLen = 20, aiGap = 1, aiFgap = 4, aiTrans = 0, aiCount = 0; float aiAdd[3] = {0, 0, 0}, aiMul[3] = {1, 1, 1}, aiStepA[3] = {0, 0, 0}, aiStepM[3] = {1, 1, 1}; std::deque<AiFrame> aiHist;
+    void recordAfterImage();
     World* W = nullptr; const CharData* cd = nullptr; int slot = 0; int id = 0;
     // estado
     int stateno = 0, prevstateno = 0, time = 0; int ctrl = 1;
@@ -51,7 +60,7 @@ struct Char {
     int anim = 0, animFrame = 0, animFTime = 0, animT = 0; // animT: ticks desde o inicio
     int vars[60] = {0}, sysvars[5] = {0}; double fvars[40] = {0}, sysfvars[5] = {0};
     int hitpause = 0; int hitshakeLeft = 0; int hitTimeLeft = 0; int pauseMove = 0;
-    HitDef hd; GetHit gh; int moveContact = 0, moveHit = 0, moveGuarded = 0, hitCount = 0, uniqHit = 0; int hitFall = 0;
+    HitDef hd; GetHit gh; int moveContact = 0, moveHit = 0, moveGuarded = 0, moveAge = 0, hitCount = 0, uniqHit = 0; int hitFall = 0;
     int juggle = 0; int juggleUsed = 0; double defMul = 1.0, atkMul = 1.0;
     int notHitBy = 0; int notHitByTime = 0; // mascara simples (bits: ver nhbMask)
     int nhbStates = 0, nhbTypes = 0;
@@ -68,7 +77,11 @@ struct Char {
     Char* bindTo = nullptr; int bindTime = 0; double bindX = 0, bindY = 0; int bindFace = 0;
     std::vector<Char*> targets;
     double angVal = 0, drawAng = 0, drawSX = 1, drawSY = 1; int pfxT = 0; float pfxAdd[3] = {0, 0, 0}, pfxMul[3] = {1, 1, 1}, pfxSinA[3] = {0, 0, 0}; int pfxPer = 0; // angulo e palfx
-    int asp = 0; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko
+    int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko
+    int rsG = -1, rsI = 0, rdG = -1, rdI = 0; // RemapPal de efeitos (paletas fora do grupo 1)
+    double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
+    double scaleX() const { return hsx != 0 ? hsx : cd->xscale; }
+    double scaleY() const { return hsx != 0 || hsy != 0 ? (hsy != 0 ? hsy : cd->yscale) : cd->xscale; }
     bool isProj = false; int pState = 0, pStateT = 0, pRemoveTime = -1, pHitAnim = -1, pRemAnim = -1, pCancelAnim = -1, pCool = 0, pMiss = 0; bool pHitFx = false, pRemove = true; double pvx = 0, pvy = 0, pax = 0, pay = 0, pmx = 1, pmy = 1, drawScale = 1;
     void tickProj();
 
@@ -103,15 +116,20 @@ struct Char {
 
 struct Explod {
     Char* owner = nullptr; int id = 0, anim = -1, frame = 0, ftime = 0, animT = 0, time = 0, removetime = -2, bindtime = 0;
-    double x = 0, y = 0, vx = 0, vy = 0, ax = 0, ay = 0; int facing = 1; bool fx = false; int prio = 0; bool ontop = false; bool dead = false; int bound = 0; double bx = 0, by = 0; int trans = 0; int rpG = -1, rpI = -1; double ang = 0; double sx = 1, sy = 1; double alpha = 1;
+    double x = 0, y = 0, vx = 0, vy = 0, ax = 0, ay = 0; int facing = 1; bool fx = false; bool scr = false; /* space = screen */ int prio = 0; bool ontop = false; bool dead = false; int bound = 0; double bx = 0, by = 0; int trans = 0; int rpG = -1, rpI = -1; double ang = 0; double sx = 1, sy = 1; double alpha = 1; bool superMove = false;
 };
 
 struct World {
     int shakeT = 0, shakeFreq = 60; double shakeAmp = 0, shakePh = 0; // envshake
-    std::vector<Char*> ch; int tick = 0; uint32_t rng = 12345; int roundstate = 2; double stageL = -250, stageR = 250;
+    int pauseT = 0, pauseMove = 0; bool pauseDark = false; Char* pauser = nullptr; // pause / superpause
+    int envT = 0, envCol[3] = {255, 255, 255}; bool envUnder = false; // envcolor
+    int bgT = 0, bgPer = 0; float bgAdd[3] = {0, 0, 0}, bgMul[3] = {1, 1, 1}, bgSin[3] = {0, 0, 0}; // bgpalfx
+    void resetFx() { shakeT = pauseT = pauseMove = envT = bgT = 0; pauser = nullptr; pauseDark = false; }
+    void shake(int t, int f, double a, double p) { if (t > 0) { shakeT = t; shakeFreq = f; shakeAmp = a; shakePh = p; } }
+    std::vector<Char*> ch; int tick = 0; uint32_t rng = 12345; int roundstate = 2; double stageL = -250, stageR = 250, scrL = -160, scrR = 160, limL = -145, limR = 145; // scr = bordas da tela, lim = ate onde o lutador anda
     std::set<std::string> unknownTrig, unknownCtrl; const AirMap* fxAir = nullptr; void spawnFx(Char* owner, int no, double x, double y, int facing);
     std::vector<std::unique_ptr<Char>> pool; std::vector<Explod> explods; int explodSeq = 0;
-    struct Snd { int tick, slot, group, no; bool common = false; float vol = 1; }; std::vector<Snd> sounds;
+    struct Snd { int tick, slot, group, no; bool common = false; float vol = 1; int chan = -1; }; std::vector<Snd> sounds;
     Char* spawnHelper(Char* owner);
     void cleanup();
     int rand() { rng = rng * 1664525u + 1013904223u; return (int)((rng >> 16) % 1000); }
@@ -182,15 +200,19 @@ inline void Char::setAnim(int no, int elem) {
     anim = no; animFrame = elem > 0 ? elem - 1 : 0; animFTime = 0;
     animT = curElemStart(animFrame + 1);
     const Anim* a = curAnim(); if (a && animFrame >= (int)a->f.size()) animFrame = 0;
+    while (a && !a->f.empty() && a->f[animFrame].time == 0 && animFrame + 1 < (int)a->f.size()) animFrame++;
 }
 inline void Char::stepAnim() {
     const Anim* a = curAnim(); if (!a || a->f.empty()) { animT++; return; }
     const AFrame& f = a->f[animFrame];
-    if (f.time >= 0 && animFTime >= f.time) { // ultimo elemento terminou: volta ao loopstart
-        animFrame = std::min(a->loopstart, (int)a->f.size() - 1); animFTime = 0; animT = curElemStart(animFrame + 1); return;
+    const int n = (int)a->f.size();
+    if (f.time >= 0 && animFTime >= f.time) { // ultimo elemento terminou (ou duracao 0): proximo, senao loopstart
+        if (animFrame + 1 < n) { animFrame++; animFTime = 0; }
+        else { animFrame = std::min(a->loopstart, n - 1); animFTime = 0; animT = curElemStart(animFrame + 1); return; }
     }
     animT++; animFTime++;
-    if (f.time >= 0 && animFTime >= f.time && animFrame + 1 < (int)a->f.size()) { animFrame++; animFTime = 0; }
+    if (f.time >= 0 && animFTime >= f.time && animFrame + 1 < n) { animFrame++; animFTime = 0; }
+    while (a->f[animFrame].time == 0 && animFrame + 1 < n) animFrame++; // MUGEN pula elementos de duracao 0
 }
 
 // ======================================================= estado
@@ -198,7 +220,7 @@ inline bool Char::enter(int no) {
     const StateDef* sdp = findState(no);
     if (!sdp) { W->unknownCtrl.insert("estado_ausente_" + std::to_string(no)); return false; }
     prevstateno = stateno; stateno = no; time = 0; fired.clear(); movetype = MT_I;
-    hd.active = false; hd.hitsDone = 0; moveContact = moveHit = moveGuarded = 0;
+    hd.active = false; hd.hitsDone = 0; moveContact = moveHit = moveGuarded = moveAge = 0;
     const StateDef& sd = *sdp;
     auto P = [&](const char* k) -> const Node* { auto q = sd.par.find(k); return q == sd.par.end() ? nullptr : q->second.get(); };
     if (auto n = P("type")) { int v = symState(symText(n)); if (v >= 0) statetype = v; }
@@ -223,7 +245,7 @@ enum TID { T_UNK = 0, T_TIME, T_STATENO, T_PREVSTATENO, T_ANIM, T_ANIMTIME, T_AN
     T_P2DIST, T_P2BODYDIST, T_P2STATETYPE, T_P2MOVETYPE, T_P2STATENO, T_P2LIFE, T_NUMHELPER, T_NUMENEMY, T_NUMPROJ, T_NUMTARGET, T_NUMEXPLOD,
     T_MOVECONTACT, T_MOVEHIT, T_MOVEGUARDED, T_HITFALL, T_HITOVER, T_HITSHAKEOVER, T_HITPAUSETIME, T_GETHITVAR, T_AILEVEL, T_ALIVE, T_ROUNDSTATE,
     T_GAMETIME, T_WIN, T_LOSE, T_INGUARDDIST, T_BACKEDGEDIST, T_FRONTEDGEDIST, T_NAME, T_ID, T_ISHELPER, T_HITCOUNT, T_UNIQHITCOUNT, T_TIMEMOD,
-    T_ROUNDNO, T_MATCHOVER, T_HITDEFATTR, T_PROJHIT, T_PROJCONTACT, T_PROJGUARDED, T_SCREENPOS, T_PARENTDIST, T_ROOTDIST, T_MAX };
+    T_ROUNDNO, T_MATCHOVER, T_HITDEFATTR, T_PROJHIT, T_PROJCONTACT, T_PROJGUARDED, T_SCREENPOS, T_PARENTDIST, T_ROOTDIST, T_NUMPROJID, T_CONSTP, T_GAMEW, T_GAMEH, T_PIDEXIST, T_BACKBODY, T_FRONTBODY, T_CANRECOVER, T_TEAMSIDE, T_ZERO, T_MAX };
 
 inline int trigId(const std::string& s) {
     static const std::unordered_map<std::string, int> m = {
@@ -231,7 +253,7 @@ inline int trigId(const std::string& s) {
         {"animelemtime", T_ANIMELEMTIME}, {"animelemno", T_ANIMELEMNO}, {"selfanimexist", T_SELFANIMEXIST}, {"animexist", T_ANIMEXIST},
         {"pos", T_POS}, {"vel", T_VEL}, {"facing", T_FACING}, {"life", T_LIFE}, {"lifemax", T_LIFEMAX}, {"power", T_POWER}, {"powermax", T_POWERMAX},
         {"ctrl", T_CTRL}, {"statetype", T_STATETYPE}, {"movetype", T_MOVETYPE}, {"physics", T_PHYSICS}, {"command", T_COMMAND}, {"random", T_RANDOM},
-        {"var", T_VAR}, {"fvar", T_FVAR}, {"sysvar", T_SYSVAR}, {"sysfvar", T_SYSFVAR}, {"const", T_CONST}, {"const240p", T_CONST}, {"cond", T_COND},
+        {"var", T_VAR}, {"numprojid", T_NUMPROJID}, {"const720p", T_CONSTP}, {"const480p", T_CONSTP}, {"gamewidth", T_GAMEW}, {"gameheight", T_GAMEH}, {"screenwidth", T_GAMEW}, {"screenheight", T_GAMEH}, {"playeridexist", T_PIDEXIST}, {"backedgebodydist", T_BACKBODY}, {"frontedgebodydist", T_FRONTBODY}, {"canrecover", T_CANRECOVER}, {"teamside", T_TEAMSIDE}, {"numpartner", T_ZERO}, {"movereversed", T_ZERO}, {"fvar", T_FVAR}, {"sysvar", T_SYSVAR}, {"sysfvar", T_SYSFVAR}, {"const", T_CONST}, {"const240p", T_CONSTP}, {"cond", T_COND},
         {"ifelse", T_IFELSE}, {"abs", T_ABS}, {"floor", T_FLOOR}, {"ceil", T_CEIL}, {"sin", T_SIN}, {"cos", T_COS}, {"atan", T_ATAN}, {"pi", T_PI},
         {"exp", T_EXP}, {"ln", T_LN}, {"log", T_LOG}, {"sqrt", T_SQRT}, {"p2dist", T_P2DIST}, {"p2bodydist", T_P2BODYDIST},
         {"p2statetype", T_P2STATETYPE}, {"p2movetype", T_P2MOVETYPE}, {"p2stateno", T_P2STATENO}, {"p2life", T_P2LIFE}, {"numhelper", T_NUMHELPER},
@@ -313,7 +335,16 @@ inline Val Char::trig(const Node* n, int id) {
     case T_NUMHELPER: { int hid = n->a.size() ? A(0).n() : -1; int k = 0; for (Char* c : W->ch) if (c->isHelper && !c->isProj && !c->dead && (c->root ? c->root : c->parent) == (root ? root : this) && (hid < 0 || c->helperId == hid)) k++; return Val::Int(k); }
     case T_NUMTARGET: { int k = 0; for (Char* c : targets) if (c) k++; return Val::Int(k); }
     case T_NUMEXPLOD: { int eid = n->a.size() ? A(0).n() : -1; int k = 0; for (auto& e : W->explods) if (!e.dead && e.owner == this && (eid < 0 || e.id == eid)) k++; return Val::Int(k); }
-    case T_NUMPROJ: return Val::Int(0);
+    case T_NUMPROJ: case T_NUMPROJID: { int pid = id == T_NUMPROJID && n->a.size() ? A(0).n() : -1; int k = 0; Char* r = root ? root : this; for (Char* c : W->ch) if (c->isProj && !c->dead && c->pState == 0 && (c->parent == r || (c->parent && c->parent->root == r)) && (pid < 0 || c->helperId == pid)) k++; return Val::Int(k); }
+    case T_CONSTP: { if (n->a.empty()) return Val::Int(0); double v = A(0).d(); return Val::Flt(lower(n->s) == "const720p" ? v / 4.0 : lower(n->s) == "const480p" ? v / 2.0 : v); } // personagens em 320x240
+    case T_GAMEW: return Val::Int(320);
+    case T_GAMEH: return Val::Int(240);
+    case T_PIDEXIST: { int want = n->a.size() ? A(0).n() : -1; for (Char* c : W->ch) if (!c->dead && (c->isHelper ? c->helperId : c->id) == want) return Val::Int(1); return Val::Int(0); }
+    case T_BACKBODY: { double d = (facing > 0 ? x - W->scrL : W->scrR - x) - constD("size.ground.back", 15); if (facing > 0 ? x <= W->limL + 1 : x >= W->limR - 1) d = std::min(d, 0.0); return Val::Flt(d); } // encostado na tela = 0
+    case T_FRONTBODY: { double d = (facing > 0 ? W->scrR - x : x - W->scrL) - frontW(); if (facing > 0 ? x >= W->limR - 1 : x <= W->limL + 1) d = std::min(d, 0.0); return Val::Flt(d); }
+    case T_CANRECOVER: return boolV(gh.fallRecover != 0);
+    case T_TEAMSIDE: return Val::Int(slot + 1);
+    case T_ZERO: return Val::Int(0);
     case T_NUMENEMY: return Val::Int(1);
     case T_MOVECONTACT: return Val::Int(moveContact);
     case T_MOVEHIT: return Val::Int(moveHit);
@@ -340,8 +371,8 @@ inline Val Char::trig(const Node* n, int id) {
     case T_WIN: case T_LOSE: case T_MATCHOVER: return Val::Int(0);
     case T_ROUNDNO: return Val::Int(1);
     case T_INGUARDDIST: { Char* e = enemy(); if (!e) return Val::Int(0); return boolV(e->hd.active && fabs(e->x - x) < (e->hd.guardDist > 0 ? e->hd.guardDist : 160)); }
-    case T_BACKEDGEDIST: return Val::Flt(facing > 0 ? x - W->stageL : W->stageR - x);
-    case T_FRONTEDGEDIST: return Val::Flt(facing > 0 ? W->stageR - x : x - W->stageL);
+    case T_BACKEDGEDIST: return Val::Flt(facing > 0 ? x - W->scrL : W->scrR - x);
+    case T_FRONTEDGEDIST: return Val::Flt(facing > 0 ? W->scrR - x : x - W->scrL);
     case T_NAME: return Val::Str(lower(cd->name));
     case T_ID: return Val::Int(isHelper ? helperId : id);
     case T_ISHELPER: return Val::Int(isHelper ? 1 : 0);
@@ -575,15 +606,15 @@ inline void Char::exec(const Ctrl& c) {
     if (t == "powerset") { power = std::min(powermax, std::max(0, I("value"))); return; }
     if (t == "defencemulset") { defMul = D("value", 1); return; }
     if (t == "attackmulset") { atkMul = D("value", 1); return; }
-    if (t == "movehitreset") { moveHit = moveContact = moveGuarded = 0; return; }
+    if (t == "movehitreset") { moveHit = moveContact = moveGuarded = moveAge = 0; return; }
     if (t == "nothitby" || t == "hitby") { nhbTypes = 1; notHitByTime = I("time", 1); std::string v = P("value") ? symText(P("value")) : (P("value2") ? symText(P("value2")) : ""); nhbStates = (t == "nothitby") ? 1 : 2; (void)v; return; }
     if (t == "hitvelset") { if (I("x", 0)) vx = gh.xvel; if (I("y", 0)) vy = gh.yvel; return; }
     if (t == "hitfallset") { if (P("value") && I("value", -1) != -1) hitFall = I("value"); if (P("xvel")) gh.fallXvel = D("xvel"); if (P("yvel")) gh.fallYvel = D("yvel"); return; }
     if (t == "hitfallvel") { vx = gh.fallXvel; vy = gh.fallYvel; return; }
-    auto sndRef = [&](const Node* n, bool& common, int& g, int& no) -> bool {
+    auto sndRef = [&](const Node* n, bool& common, int& g, int& no, bool defCommon = false) -> bool {
         if (!n) return false; const Node* a0 = n, *a1 = nullptr; if (n->k == Node::List) { if (n->a.size() < 2) return false; a0 = n->a[0].get(); a1 = n->a[1].get(); } else return false;
-        common = false; std::string s; if (a0->k == Node::Call || a0->k == Node::Str) s = a0->s; else if (a0->k == Node::Un && a0->a.size() == 1) s = "";
-        if (s.size() >= 2 && (s[0] == 'S' || s[0] == 's' || s[0] == 'F' || s[0] == 'f') && isdigit((unsigned char)s[1])) { common = true; g = atoi(s.c_str() + 1); } else g = ev(a0).n();
+        common = defCommon; std::string s; if (a0->k == Node::Call || a0->k == Node::Str) s = a0->s; else if (a0->k == Node::Un && a0->a.size() == 1) s = "";
+        if (s.size() >= 2 && (s[0] == 'S' || s[0] == 's' || s[0] == 'F' || s[0] == 'f') && isdigit((unsigned char)s[1])) { common = s[0] == 'F' || s[0] == 'f'; g = atoi(s.c_str() + 1); } else g = ev(a0).n(); // S = do personagem, F = comum
         no = ev(a1).n(); return true; };
     if (t == "hitfalldamage") { life = std::max(0, life - gh.fallDamage); return; }
     auto parseHD = [&]() -> HitDef {
@@ -604,11 +635,13 @@ inline void Char::exec(const Ctrl& c) {
         h.fall = I("fall", 0); if (auto n = P("fall.xvel")) h.fallXvel = ev(n).d(); h.fallYvel = D("fall.yvel", -4.5); h.fallRecover = I("fall.recover", 1); h.fallRecoverTime = I("fall.recovertime", 4);
         h.yaccel = D("yaccel", 0.35); h.ctrltime = I("ground.cornerpush.veloff", 0); h.p2facing = I("p2facing", 0);
         h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = I("numhits", 1); h.id = I("id", 0); h.chainid = I("chainid", -1);
+        h.esT = I("envshake.time", 0); h.esF = I("envshake.freq", 60); h.esA = D("envshake.ampl", -4); h.esP = D("envshake.phase", 0);
+        h.fsT = I("fall.envshake.time", 0); h.fsF = I("fall.envshake.freq", 60); h.fsA = D("fall.envshake.ampl", -4); h.fsP = D("fall.envshake.phase", 0);
         h.guardDist = D("guard.dist", 0); h.getPowerHit = I("getpower", h.dmgHit * 7 / 10);
         { auto sref = [&](const Node* n, bool& cm, int& no) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S' || s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { cm = (s[0] == 'f' || s[0] == 'F'); no = atoi(s.c_str() + 1); } else { cm = true; no = ev(n).n(); } };
           if (auto n = P("sparkno")) sref(n, h.sparkC, h.sparkN); if (auto n = P("guard.sparkno")) sref(n, h.gSparkC, h.gSparkN);
           if (auto n = P("sparkxy")) { h.sparkX = ev(listAt(n, 0)).d(); if (listAt(n, 1)) h.sparkY = ev(listAt(n, 1)).d(); } }
-        { bool cm; int g, no; if (sndRef(P("hitsound"), cm, g, no)) { h.hsC = cm; h.hsG = g; h.hsN = no; } if (sndRef(P("guardsound"), cm, g, no)) { h.gsC = cm; h.gsG = g; h.gsN = no; } }
+        { bool cm; int g, no; if (sndRef(P("hitsound"), cm, g, no, true)) { h.hsC = cm; h.hsG = g; h.hsN = no; } if (sndRef(P("guardsound"), cm, g, no, true)) { h.gsC = cm; h.gsG = g; h.gsN = no; } }
         return h; };
     if (t == "hitdef") { hd = parseHD(); return; }
     if (t == "projectile") {
@@ -618,31 +651,65 @@ inline void Char::exec(const Ctrl& c) {
         bool fxh = false; int pa = aref("projanim", 0, nullptr); p->pHitAnim = aref("projhitanim", -1, &fxh); p->pHitFx = fxh; p->pRemAnim = aref("projremanim", p->pHitAnim, nullptr); p->pCancelAnim = aref("projcancelanim", p->pRemAnim, nullptr);
         std::string pt = P("postype") ? symText(P("postype")) : "p1"; double ox = 0, oy = 0; if (auto n = P("offset")) { ox = ev(listAt(n, 0)).d(); if (listAt(n, 1)) oy = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* en = r0->enemy();
-        p->facing = facing; if (pt == "p2" && en) { p->x = en->x + ox * en->facing; p->y = en->y + oy; p->facing = en->facing; } else if (pt == "front") { p->x = (facing > 0 ? W->stageR : W->stageL) + ox * facing; p->y = oy; } else if (pt == "back") { p->x = (facing > 0 ? W->stageL : W->stageR) + ox * facing; p->y = oy; } else { p->x = x + ox * facing; p->y = y + oy; }
+        p->facing = facing; if (pt == "p2" && en) { p->x = en->x + ox * en->facing; p->y = en->y + oy; p->facing = en->facing; } else if (pt == "front") { p->x = (facing > 0 ? W->scrR : W->scrL) + ox * facing; p->y = oy; } else if (pt == "back") { p->x = (facing > 0 ? W->scrL : W->scrR) + ox * facing; p->y = oy; } else { p->x = x + ox * facing; p->y = y + oy; }
         if (auto n = P("velocity")) { p->pvx = ev(listAt(n, 0)).d(); if (listAt(n, 1)) p->pvy = ev(listAt(n, 1)).d(); }
         if (auto n = P("accel")) { p->pax = ev(listAt(n, 0)).d(); if (listAt(n, 1)) p->pay = ev(listAt(n, 1)).d(); }
         if (auto n = P("velmul")) { p->pmx = ev(listAt(n, 0)).d(); if (listAt(n, 1)) p->pmy = ev(listAt(n, 1)).d(); }
         p->pRemoveTime = I("projremovetime", -1); p->pRemove = I("projremove", 1) != 0; p->pMiss = I("projmisstime", 0);
         if (auto n = P("projscale")) { p->drawScale = ev(listAt(n, 0)).d(); if (p->drawScale <= 0) p->drawScale = 1; }
-        p->life = p->lifemax = 1000; p->stateno = -9999; p->movetype = MT_A; p->statetype = ST_A; p->ctrl = 0; p->helperId = I("id", 0) ;
+        p->life = p->lifemax = 1000; p->stateno = -9999; p->movetype = MT_A; p->statetype = ST_A; p->ctrl = 0; p->helperId = I("projid", I("id", 0));
         p->setAnim(pa); return; }
 
-    if (t == "pause" || t == "superpause") { int tm = I("time", 30); W->ch[0]->hitpause = std::max(W->ch[0]->hitpause, 0); (void)tm; return; }
+    if (t == "pause" || t == "superpause") {
+        bool sup = t == "superpause"; int tm = std::max(0, std::min(600, I("time", sup ? 30 : 0)));
+        W->pauseT = tm; W->pauseMove = std::max(0, I("movetime", 0)); W->pauser = root ? root : this; W->pauseDark = sup && I("darken", 1) != 0;
+        if (!sup) return;
+        power = std::max(0, std::min(powermax, power + I("poweradd", 0)));
+        { bool cm; int g, no; if (sndRef(P("sound"), cm, g, no)) W->sounds.push_back({W->tick, slot, g, no, cm, 1.0f}); }
+        int an = 30; bool own = false;
+        if (auto n = P("anim")) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) { own = true; an = atoi(s.c_str() + 1); } else if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) an = atoi(s.c_str() + 1); else an = ev(n).n(); }
+        double px = x, py = y; if (auto n = P("pos")) { px += ev(listAt(n, 0)).d() * facing; if (listAt(n, 1)) py += ev(listAt(n, 1)).d(); }
+        size_t before = W->explods.size();
+        if (an >= 0) { if (!own) W->spawnFx(this, an, px, py, facing); else if (cd->air.count(an)) { Explod e; e.owner = this; e.anim = an; e.x = px; e.y = py; e.facing = facing; e.removetime = -2; W->explods.push_back(e); } }
+        if (W->explods.size() > before) { W->explods.back().superMove = true; W->explods.back().ontop = true; }
+        return; }
+    if (t == "afterimage") {
+        aiT = I("time", 1); aiLen = std::max(1, std::min(60, I("length", 20))); aiGap = std::max(1, I("timegap", 1)); aiFgap = std::max(1, I("framegap", 4)); aiCount = 0; aiHist.clear();
+        std::string tr = P("trans") ? symText(P("trans")) : "none"; aiTrans = tr.rfind("add", 0) == 0 ? 1 : tr == "sub" ? 2 : 0;
+        auto rgb = [&](const char* k, double r, double g2, double b, float* out) { double v[3] = {r, g2, b}; if (auto n = P(k)) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) v[i] = ev(q).d(); for (int i = 0; i < 3; i++) out[i] = (float)v[i]; };
+        float bright[3], contrast[3], post[3], add[3], mul[3];
+        rgb("palbright", 30, 30, 30, bright); rgb("palcontrast", 120, 120, 220, contrast); rgb("palpostbright", 0, 0, 0, post); rgb("paladd", 10, 10, 25, add);
+        { double v[3] = {0.65, 0.65, 0.75}; if (auto n = P("palmul")) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) v[i] = ev(q).d(); for (int i = 0; i < 3; i++) mul[i] = (float)v[i]; }
+        for (int i = 0; i < 3; i++) { aiMul[i] = contrast[i] / 256.f; aiAdd[i] = bright[i] * contrast[i] / 65536.f + post[i] / 256.f; aiStepA[i] = add[i] / 256.f; aiStepM[i] = mul[i]; }
+        return; }
+    if (t == "afterimagetime") { aiT = I("time", I("value", 0)); if (aiT == 0) aiHist.clear(); return; }
+    if (t == "envcolor") { W->envT = I("time", 1); W->envUnder = I("under", 0) != 0; for (int i = 0; i < 3; i++) W->envCol[i] = 255; if (auto n = P("value")) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) W->envCol[i] = std::max(0, std::min(255, (int)ev(q).n())); return; }
+    if (t == "bgpalfx" || t == "allpalfx") {
+        int tm = I("time", 1); float add[3] = {0, 0, 0}, mul[3] = {1, 1, 1}, sn[3] = {0, 0, 0}; int per = 0;
+        if (auto n = P("add")) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) add[i] = (float)ev(q).d() / 256.f;
+        if (auto n = P("mul")) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) mul[i] = (float)ev(q).d() / 256.f;
+        if (auto n = P("sinadd")) { for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) sn[i] = (float)ev(q).d() / 256.f; if (auto q = listAt(n, 3)) per = (int)ev(q).d(); }
+        W->bgT = tm; W->bgPer = per; for (int i = 0; i < 3; i++) { W->bgAdd[i] = add[i]; W->bgMul[i] = mul[i]; W->bgSin[i] = sn[i]; }
+        if (t == "allpalfx") for (Char* c : W->ch) { c->pfxT = tm ? tm : 1; c->pfxPer = per; for (int i = 0; i < 3; i++) { c->pfxAdd[i] = add[i]; c->pfxMul[i] = mul[i]; c->pfxSinA[i] = sn[i]; } }
+        return; }
+    if (t == "fallenvshake") { W->shake(gh.fsT, gh.fsF, gh.fsA, gh.fsP); gh.fsT = 0; return; }
     if (t == "helper") {
         Char* h = W->spawnHelper(this); if (!h) return;
         h->helperId = I("id", 0); h->ownKey = I("keyctrl", 0);
+        h->hsx = P("size.xscale") ? D("size.xscale") : 0; h->hsy = P("size.yscale") ? D("size.yscale") : 0;
         int face = I("facing", 1); std::string pt = P("postype") ? symText(P("postype")) : "p1"; if (pt.empty()) pt = "p1";
         double px = 0, py = 0; if (auto n = P("pos")) { px = ev(listAt(n, 0)).d(); if (listAt(n, 1)) py = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* e = r0->enemy();
         if (pt == "p2" && e) { h->x = e->x + px * e->facing; h->y = e->y + py; h->facing = e->facing * face; }
-        else if (pt == "front") { h->x = (facing > 0 ? W->stageR : W->stageL) + px * facing; h->y = py; h->facing = facing * face; }
-        else if (pt == "back") { h->x = (facing > 0 ? W->stageL : W->stageR) + px * facing; h->y = py; h->facing = facing * face; }
-        else if (pt == "left") { h->x = W->stageL + px; h->y = py; h->facing = face; }
-        else if (pt == "right") { h->x = W->stageR + px; h->y = py; h->facing = face; }
+        else if (pt == "front") { h->x = (facing > 0 ? W->scrR : W->scrL) + px * facing; h->y = py; h->facing = facing * face; }
+        else if (pt == "back") { h->x = (facing > 0 ? W->scrL : W->scrR) + px * facing; h->y = py; h->facing = facing * face; }
+        else if (pt == "left") { h->x = W->scrL + px; h->y = py; h->facing = face; }
+        else if (pt == "right") { h->x = W->scrR + px; h->y = py; h->facing = face; }
         else { h->x = x + px * facing; h->y = y + py; h->facing = facing * face; }
-        h->enter(I("stateno", 0)); h->ctrl = 1; return;
+        if (!h->enter(I("stateno", 0))) h->dead = true; // estado inexistente: nao deixa um clone parado
+        h->ctrl = 1; return;
     }
-    if (t == "destroyself") { dead = true; return; }
+    if (t == "destroyself") { dead = true; if (I("removeexplods", 0)) for (auto& e : W->explods) if (e.owner == this) e.dead = true; return; }
     if (t == "parentvarset" || t == "parentvaradd") {
         Char* p = parent; if (!p) return; bool add = t == "parentvaradd";
         if (auto n = P("v")) { int k = ev(n).n(); if (k >= 0 && k < 60) p->vars[k] = add ? p->vars[k] + I("value") : I("value"); }
@@ -673,11 +740,12 @@ inline void Char::exec(const Ctrl& c) {
         std::string pt = P("postype") ? symText(P("postype")) : "p1"; double px = 0, py = 0; if (auto n = P("pos")) { px = ev(listAt(n, 0)).d(); if (listAt(n, 1)) py = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* en = r0->enemy();
         if (pt == "p2" && en) { e.x = en->x + px * en->facing; e.y = en->y + py; if (!P("facing") || I("facing", 1) > 0) e.facing = en->facing; else e.facing = -en->facing; }
-        else if (pt == "left") { e.x = W->stageL + px; e.y = py; e.facing = I("facing", 1); }
-        else if (pt == "right") { e.x = W->stageR + px; e.y = py; e.facing = I("facing", 1); }
-        else if (pt == "front") { e.x = (facing > 0 ? W->stageR : W->stageL) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
-        else if (pt == "back") { e.x = (facing > 0 ? W->stageL : W->stageR) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
+        else if (pt == "left") { e.x = W->scrL + px; e.y = py; e.facing = I("facing", 1); }
+        else if (pt == "right") { e.x = W->scrR + px; e.y = py; e.facing = I("facing", 1); }
+        else if (pt == "front") { e.x = (facing > 0 ? W->scrR : W->scrL) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
+        else if (pt == "back") { e.x = (facing > 0 ? W->scrL : W->scrR) + px * facing; e.y = py; e.facing = facing * I("facing", 1); }
         else { e.x = x + px * facing; e.y = y + py; e.facing = facing * I("facing", 1); e.bound = I("bindtime", 1); e.bx = px; e.by = py; }
+        if (auto n = P("space")) if (symText(n) == "screen") { e.scr = true; e.x = px; e.y = py; e.facing = I("facing", 1); e.bound = 0; }
         if (auto n = P("vel")) { e.vx = ev(listAt(n, 0)).d() * e.facing; if (listAt(n, 1)) e.vy = ev(listAt(n, 1)).d(); }
         if (auto n = P("accel")) { e.ax = ev(listAt(n, 0)).d() * e.facing; if (listAt(n, 1)) e.ay = ev(listAt(n, 1)).d(); }
         e.ang = D("angle"); e.removetime = I("removetime", -2); e.bindtime = I("bindtime", 1); e.ontop = I("ontop", 0) != 0; e.prio = I("sprpriority", 0);
@@ -689,9 +757,10 @@ inline void Char::exec(const Ctrl& c) {
         if (P("bindtime") == nullptr) e.bindtime = 1;
         W->explods.push_back(e); return; }
     if (t == "removeexplod") { int eid = I("id", -1); for (auto& e : W->explods) if (e.owner == this && (eid < 0 || e.id == eid)) e.dead = true; return; }
-    if (t == "playsnd") { bool cm; int g, no; if (sndRef(P("value"), cm, g, no)) { World::Snd s{W->tick, slot, g, no, cm, 1.0f}; if (auto vn = P("volumescale")) s.vol = std::max(0.f, (float)ev(vn).d() / 100.f); W->sounds.push_back(s); } return; }
+    if (t == "playsnd") { bool cm; int g, no; if (sndRef(P("value"), cm, g, no)) { World::Snd s{W->tick, slot, g, no, cm, 1.0f}; if (auto vn = P("volumescale")) s.vol = std::max(0.f, (float)ev(vn).d() / 100.f); if (auto cn = P("channel")) { int ch = ev(cn).n(); if (ch >= 0) s.chan = slot * 1000 + ch; } W->sounds.push_back(s); } return; }
     if (t == "varrandom") { int v = I("v", 0); int lo = 0, hi = 1000; if (auto n = P("range")) { if (listAt(n, 1)) { lo = ev(listAt(n, 0)).n(); hi = ev(listAt(n, 1)).n(); } else hi = ev(listAt(n, 0)).n(); } if (v >= 0 && v < 60 && hi >= lo) vars[v] = lo + (int)(W->rand() % (uint32_t)(hi - lo + 1)); return; }
     if (t == "trans") { std::string s = P("trans") ? symText(P("trans")) : "default"; if (s.rfind("addalpha", 0) == 0) { ctrans = 1; if (auto an = P("alpha")) calpha = std::max(0.0, std::min(1.0, ev(listAt(an, 0)).d() / 256.0)); } else if (s.rfind("add", 0) == 0) { ctrans = 1; if (s == "add1") calpha = 0.6; } else if (s.rfind("sub", 0) == 0) ctrans = 2; else if (s == "none") ctrans = 3; return; }
+    if (t == "remappal") { auto s = P("source"); auto d = P("dest"); if (s && d && listAt(d, 1) && listAt(s, 1)) { int sg = ev(listAt(s, 0)).n(); if (sg == 1) { Char* r = root ? root : this; r->rmG = ev(listAt(d, 0)).n(); r->rmI = ev(listAt(d, 1)).n(); } else { rsG = sg; rsI = ev(listAt(s, 1)).n(); rdG = ev(listAt(d, 0)).n(); rdI = ev(listAt(d, 1)).n(); } } return; }
     if (t == "gravity") { vy += constD("movement.yaccel", 0.44); return; }
     if (t == "assertspecial") { for (const char* k : {"flag", "flag2", "flag3"}) if (auto n = P(k)) { std::string s = symText(n); if (s == "invisible") asp |= 1; else if (s == "noshadow") asp |= 2; else if (s == "intro") asp |= 4; else if (s == "nobardisplay") asp |= 8; else if (s == "noko") asp |= 16; } return; }
     if (t == "playerpush") { if (P("value") && I("value", 1) == 0) noPush = true; return; }
@@ -710,8 +779,8 @@ inline void Char::exec(const Ctrl& c) {
         if (auto n = P("sinadd")) { for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) pfxSinA[i] = (float)ev(q).d() / 256.f; if (auto q = listAt(n, 3)) pfxPer = (int)ev(q).d(); }
         return; }
     static const char* ignored[] = {"stopsnd",
-        "bgpalfx", "null", "forcefeedback", "remappal", "afterimage", "sprpriority", "screenbound", "zoom", "gamemakeanim", "hitoverride",
-        "reversaldef", "afterimagetime", "fallenvshake", "width", "offset", "makedust", "displaytoclipboard",
+        "null", "forcefeedback", "sprpriority", "screenbound", "zoom", "gamemakeanim", "hitoverride",
+        "reversaldef", "width", "offset", "makedust", "displaytoclipboard",
         "appendtoclipboard", "clearclipboard", "dispositionmod", nullptr};
     for (int i = 0; ignored[i]; i++) if (t == ignored[i]) return;
     W->unknownCtrl.insert(t);
@@ -721,8 +790,8 @@ inline void Char::exec(const Ctrl& c) {
 inline void Char::physicsStep() {
     if (physics == PH_S) { vx *= constD("movement.stand.friction", 0.85); if (fabs(vx) < 1.0) { /* limiar */ } vy = 0; }
     else if (physics == PH_C) { vx *= constD("movement.crouch.friction", 0.82); }
-    else if (physics == PH_A) { vy += constD("movement.yaccel", 0.44); }
     x += vx * facing; y += vy;
+    if (physics == PH_A) vy += constD("movement.yaccel", 0.44); // como no MUGEN: move e depois acelera
 }
 
 inline bool Char::inGuardDist() {
@@ -765,7 +834,7 @@ inline void Char::tickProj() {
 
 inline void Char::tick() {
     if (isProj) { tickProj(); return; }
-    asp = 0; noPush = false; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
+    born = true; asp = 0; noPush = false; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
     changed = false;
     updateCommands();
     if (hitshakeLeft > 0) hitshakeLeft--;
@@ -782,6 +851,7 @@ inline void Char::tick() {
     }
     if (!isHelper && life <= 0 && stateno != 5150 && movetype != MT_I + 99) { if (cd->states.count(5150) && stateno != 5150 && !(stateno >= 5150 && stateno <= 5160)) changeState(5150); }
     if (hitpause > 0) { hitpause--; return; }
+    if (moveContact && moveAge++ > 0) { moveContact++; if (moveHit) moveHit++; if (moveGuarded) moveGuarded++; }
     if (!isHelper && stateno == 5110 && time >= 1 && life > 0 && cd->states.count(5120)) { changed = false; changeState(5120); changed = false; }
     physicsStep();
     if (physics == PH_A && vy > 0 && y >= 0 && stateno != 105) { changed = false; changeState(52); }
@@ -790,6 +860,16 @@ inline void Char::tick() {
     if (notHitByTime > 0 && --notHitByTime == 0) nhbStates = 0;
     // chao
     if (statetype != ST_A && (physics == PH_S || physics == PH_C) && y > 0) y = 0;
+    recordAfterImage();
+}
+
+inline void Char::recordAfterImage() {
+    if (aiT == 0) { aiHist.clear(); return; }
+    if (aiT > 0) aiT--;
+    const Anim* an = curAnim(); if (!an || an->f.empty() || (aiCount++ % aiGap) != 0) return;
+    const AFrame& f = an->f[std::min<int>(animFrame, (int)an->f.size() - 1)];
+    aiHist.push_front({f.g, f.n, x + f.x * facing, y + f.y, drawScale * drawSX, drawScale * drawSY, drawAng * (facing < 0 ? -1 : 1), (facing < 0) != (f.flipH != 0)});
+    while ((int)aiHist.size() > aiLen) aiHist.pop_back();
 }
 
 // ======================================================= golpes
@@ -797,7 +877,7 @@ inline bool World::overlap(const Char& a, const Char& b, int& hitId) {
     (void)hitId; const Anim* aa = a.curAnim(); const Anim* ba = b.curAnim(); if (!aa || !ba || aa->f.empty() || ba->f.empty()) return false;
     const AFrame& fa = aa->f[a.animFrame]; const AFrame& fb = ba->f[b.animFrame];
     auto tr = [](const Char& c, const Box& bx, int& l, int& t, int& r, int& bt) {
-        double s = c.cd->xscale, sy = c.cd->yscale; int x1 = (int)(bx.x1 * s), x2 = (int)(bx.x2 * s);
+        double s = c.hsx != 0 ? c.hsx : c.cd->xscale, sy = c.hsy != 0 ? c.hsy : c.cd->yscale; int x1 = (int)(bx.x1 * s), x2 = (int)(bx.x2 * s);
         if (c.facing > 0) { l = (int)c.x + x1; r = (int)c.x + x2; } else { l = (int)c.x - x2; r = (int)c.x - x1; }
         t = (int)c.y + (int)(bx.y1 * sy); bt = (int)c.y + (int)(bx.y2 * sy); };
     for (auto& ba1 : fa.c1) for (auto& bb2 : fb.c2) {
@@ -831,7 +911,7 @@ inline void World::resolveHits() {
             int dmg = guard ? h.dmgGuard : h.dmgHit;
             dmg = (int)(dmg * a->atkMul / d->defMul);
             d->life = std::max(0, d->life - dmg);
-            d->gh = GetHit(); d->gh.damage = dmg; d->gh.animtype = h.animtype; d->gh.groundtype = h.gType; d->gh.airtype = h.aType;
+            d->gh = GetHit(); d->gh.damage = dmg; d->gh.animtype = h.animtype; d->gh.fsT = h.fsT; d->gh.fsF = h.fsF; d->gh.fsA = h.fsA; d->gh.fsP = h.fsP; if (!guard) shake(h.esT, h.esF, h.esA, h.esP); d->gh.groundtype = h.gType; d->gh.airtype = h.aType;
             d->gh.xvel = d->statetype == ST_A ? h.avx : h.gvx; d->gh.yvel = d->statetype == ST_A ? h.avy : h.gvy;
             if (guard) d->gh.xvel = h.gGuardVx != 0 ? h.gGuardVx : h.gvx * 0.7;
             d->gh.slidetime = h.slide ? h.slide : h.gHitTime; d->gh.hitid = h.id; d->gh.chainid = h.chainid; d->gh.guarded = guard; d->gh.fall = h.fall; d->hitFall = h.fall;
@@ -844,8 +924,8 @@ inline void World::resolveHits() {
             if (guard) sounds.push_back({tick, a->slot, h.gsG, h.gsN, h.gsC, 1.0f}); else sounds.push_back({tick, a->slot, h.hsG, h.hsN, h.hsC, 1.0f});
             { int sn = guard ? (h.gSparkN >= 0 ? h.gSparkN : (int)a->constD("data.guard.sparkno", 40)) : (h.sparkN >= 0 ? h.sparkN : (int)a->constD("data.sparkno", 2)); bool sc = guard ? h.gSparkC : h.sparkC;
               if (sc) spawnFx(a, sn, d->x + d->frontW() * d->facing - h.sparkX * a->facing, a->y + h.sparkY, a->facing); else if (a->cd->air.count(sn)) { Explod e; e.owner = a; e.anim = sn; e.x = d->x + d->frontW() * d->facing - h.sparkX * a->facing; e.y = a->y + h.sparkY; e.facing = a->facing; e.bound = 0; explods.push_back(e); } }
-            if (a->isProj && a->parent) { Char* pr = a->parent; pr->moveContact = 1; if (guard) pr->moveGuarded = 1; else pr->moveHit = 1; pr->hitCount++; pr->power = std::min(pr->powermax, pr->power + (guard ? 0 : h.getPowerHit)); }
-            a->moveContact = 1; if (guard) a->moveGuarded = 1; else a->moveHit = 1; a->hitCount++; a->hd.hitsDone++; a->uniqHit++;
+            if (a->isProj && a->parent) { Char* pr = a->parent; pr->moveAge = 0; pr->moveContact = 1; if (guard) pr->moveGuarded = 1; else pr->moveHit = 1; pr->hitCount++; pr->power = std::min(pr->powermax, pr->power + (guard ? 0 : h.getPowerHit)); }
+            a->moveAge = 0; a->moveContact = 1; if (guard) a->moveGuarded = 1; else a->moveHit = 1; a->hitCount++; a->hd.hitsDone++; a->uniqHit++;
             a->power = std::min(a->powermax, a->power + (guard ? 0 : h.getPowerHit));
             d->power = std::min(d->powermax, d->power + (guard ? dmg / 2 : dmg / 2));
             int target = guard ? (d->statetype == ST_C ? 152 : d->statetype == ST_A ? 154 : 150) : (d->statetype == ST_C ? 5010 : d->statetype == ST_A ? 5020 : 5000);
@@ -882,10 +962,16 @@ inline void World::cleanup() {
 
 inline void World::step() {
     tick++;
-    { std::vector<Char*> snap = ch; for (Char* c : snap) c->tick(); }
-    resolveHits();
+    // pause/superpause: so quem pediu (e seus helpers) se move, e apenas durante o movetime
+    bool paused = pauseT > 0; Char* mover = paused && pauseMove > 0 ? pauser : nullptr;
+    if (paused) { pauseT--; if (pauseMove > 0) pauseMove--; }
+    { std::vector<Char*> snap = ch; for (Char* c : snap) { if (!paused || (mover && (c == mover || c->root == mover))) c->tick(); else if (!c->isHelper) c->updateCommands(); } }
+    if (!paused || mover) resolveHits();
+    if (envT > 0) envT--;
+    if (bgT > 0) bgT--;
     for (auto& e : explods) {
         if (e.dead || !e.owner) { e.dead = true; continue; }
+        if (paused && !e.superMove && !(mover && (e.owner == mover || e.owner->root == mover))) continue;
         const Anim* a = nullptr; { const AirMap* am = e.fx ? fxAir : &e.owner->cd->air; if (am) { auto it = am->find(e.anim); if (it != am->end()) a = &it->second; } }
         if (e.bound != 0) { e.x = e.owner->x + e.bx * e.owner->facing; e.y = e.owner->y + e.by; if (e.bound > 0) e.bound--; }
         else { e.x += e.vx; e.y += e.vy; e.vx += e.ax; e.vy += e.ay; }

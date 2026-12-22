@@ -43,14 +43,16 @@ struct GlesGfx : Gfx {
         lru.push_front(key); t.it = lru.begin(); return cache[key] = t;
     }
     void blend(int trans) {
-        if (trans == 1) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
+        if (trans == 3) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA); }
+        else if (trans == 1) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
         else if (trans == 2) { glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
         else { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
     }
     void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override {
+        if (trans >= 1000) { sprite(s, k, x, y, sx, sy, flipH, 3, 1.0 - (trans - 1000) / 256.0); sprite(s, k, x, y, sx, sy, flipH, 1, alpha); return; }
         Tex& t = tex(s, k); k &= 0xFFFFF; if (!t.ok || !t.id) return; const SprNode& sn = s.spr[k]; double w = t.w * sx, h = t.h * sy;
         double left = flipH ? x - (t.w - sn.x) * sx : x - sn.x * sx, top = y - sn.y * sy;
-        if (left > W || top > H || left + w < 0 || top + h < 0) return;
+        if (left > W || std::min(top, top + h) > H || left + w < 0 || std::max(top, top + h) < 0) return;
         blend(trans); glBindTexture(GL_TEXTURE_2D, t.id); glUniform1i(glGetUniformLocation(prog, "tex"), 0);
         glUniform1f(glGetUniformLocation(prog, "useTex"), 1.0f); glUniform4f(glGetUniformLocation(prog, "color"), 1, 1, 1, (float)alpha);
         glUniform4f(uUvs, 0, 0, 1, 1); glUniform4f(uRect, (float)left, (float)top, (float)w, (float)h); glUniform1f(uFlip, flipH ? 1.0f : 0.0f);

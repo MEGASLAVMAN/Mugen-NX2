@@ -18,7 +18,7 @@ struct Sff {
     std::vector<int> byKey; // nao usado
     struct Key { int g, n, k; }; std::vector<Key> keys; // ordenado por (g,n)
     uint32_t lofs = 0, tofs = 0; bool smooth = false;
-    std::vector<uint32_t> actPal; int actPrimary = -1; int palTag = 0; // paleta externa (.act) que substitui a paleta principal
+    bool v1 = false; std::vector<uint32_t> actPal; int actPrimary = -1; int palTag = 0; // paleta externa (.act) que substitui a paleta principal
 
     ~Sff() { if (f) fclose(f); }
     static uint32_t u32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
@@ -28,7 +28,7 @@ struct Sff {
         path = p; f = fopen(p.c_str(), "rb"); if (!f) return false;
         uint8_t h[64]; if (fread(h, 1, 64, f) != 64) return false;
         if (memcmp(h, "ElecbyteSpr", 11) != 0) return false;
-        if (h[15] == 1) return openV1(u32(h + 20), u32(h + 24));
+        v1 = h[15] == 1; if (v1) return openV1(u32(h + 20), u32(h + 24));
         if (h[15] != 2) return false;
         uint32_t sofs = u32(h + 36), nspr = u32(h + 40), pofs = u32(h + 44), npal = u32(h + 48); lofs = u32(h + 52); tofs = u32(h + 60);
         std::vector<uint8_t> ph(16 * npal); fseek(f, pofs, SEEK_SET); if (npal && fread(ph.data(), 1, ph.size(), f) != ph.size()) return false;
@@ -114,14 +114,22 @@ struct Sff {
         FILE* a = fopen(p.c_str(), "rb"); if (!a) return false; uint8_t b[768]; size_t n = fread(b, 1, 768, a); fclose(a); if (n < 768) return false;
         int k0 = find(0, 0); if (k0 < 0) k0 = find(9000, 0); if (k0 < 0) return false; actPrimary = spr[source(k0)].pal;
         actPal.assign(256, 0xFFFF00FFu); for (int i = 0; i < 256; i++) { const uint8_t* q = b + 3 * (255 - i); actPal[i] = 0xFF000000u | (q[2] << 16) | (q[1] << 8) | q[0]; }
-        actPal[0] &= 0x00FFFFFFu; palTag = tag; return true;
+        actPal[0] &= 0x00FFFFFFu; palTag = tag; return palOk(k0);
     }
     // paleta interna: sprite (1,slot) do proprio SFF (Ikemen ignora o .act quando o slot e interno)
     int internalPal(int slot) const { for (size_t k = 0; k < palKey.size(); k++) if (palKey[k].first == 1 && palKey[k].second == slot && !pals[k].empty()) return (int)k; return -1; }
     bool hasInternal(int slot) const { return internalPal(slot) >= 0; }
+    // alguns personagens trazem paletas extras vazias (tudo preto): nesse caso volta para as cores originais do sprite
+    double darkness(int k) { std::vector<uint32_t> px; int w, h; if (!decode(k, px, w, h)) return 0; size_t n = 0, d = 0; for (uint32_t c : px) if (c >> 24) { n++; if ((c & 255) < 24 && ((c >> 8) & 255) < 24 && ((c >> 16) & 255) < 24) d++; } return n ? (double)d / n : 0; }
+    bool palOk(int k) {
+        double now = darkness(k); if (now < 0.9) return true;
+        int prim = actPrimary; actPrimary = -1; double orig = darkness(k); actPrimary = prim;
+        if (orig >= 0.6) return true; // o personagem e escuro mesmo
+        actPrimary = -1; actPal.clear(); palTag = 0; return false;
+    }
     bool loadInternal(int slot, int tag) {
         int pi = internalPal(slot); if (pi < 0) return false; int k0 = find(0, 0); if (k0 < 0) k0 = find(9000, 0); if (k0 < 0) return false;
-        actPrimary = spr[source(k0)].pal; actPal = pals[pi]; palTag = tag; return true;
+        actPrimary = spr[source(k0)].pal; actPal = pals[pi]; palTag = tag; return palOk(k0);
     }
     int source(int k) const { int guard = 0; while (spr[k].size == 0 && spr[k].link != k && spr[k].link < spr.size() && guard++ < 16) k = spr[k].link; return k; }
 
@@ -185,6 +193,10 @@ struct Sff {
 
     // devolve RGBA (w*h) do sprite k, usando a paleta do proprio sprite; false se nao decodificou
     int palByKey(int g, int i) const { for (size_t k = 0; k < palKey.size(); k++) if (palKey[k].first == g && palKey[k].second == i && !pals[k].empty()) return (int)k; return -1; }
+    // RemapPal: troca so os sprites que usam a paleta principal (a do sprite 0,0)
+    int remapped(int k, int g, int i) const { int pi = g >= 0 ? palByKey(g, i) : -1, k0 = find(0, 0); if (k0 < 0) k0 = find(9000, 0); if (pi < 0 || k0 < 0 || spr[source(k)].pal != spr[source(k0)].pal) return k; return k | ((pi + 1) << 20); }
+    // troca a paleta (sg,si) por (dg,di) so nos sprites que usam (sg,si)
+    int remappedPal(int k, int sg, int si, int dg, int di) const { if (sg < 0 || k < 0 || k >= (1 << 20)) return k; int a = palByKey(sg, si), b = palByKey(dg, di); if (a < 0 || b < 0 || spr[source(k)].pal != a) return k; return k | ((b + 1) << 20); }
     bool decode(int k, std::vector<uint32_t>& rgba, int& w, int& h, int palOverride = -1) {
         if (k >= (1 << 20)) { palOverride = (k >> 20) - 1; k &= 0xFFFFF; }
         const SprNode& own = spr[k]; int sk = source(k); const SprNode& s = spr[sk]; w = s.w; h = s.h; if (!w || !h || !s.size) return false;

@@ -50,16 +50,20 @@ If you copy files over FTP, close the FTP server before launching the game.
 | Switch 2 | MUGEN button |
 |---|---|
 | D-pad or left stick | Walk, jump, crouch |
-| Y | a |
-| X | b |
-| R | c |
-| B | x |
-| A | y |
-| L | z |
+| B | a |
+| A | b |
+| ZR (or ZL) | c |
+| Y | x |
+| X | y |
+| R (or L) | z |
 | - | start (in-fight) |
 | + | Pause |
 
+The top row (Y, X, R) is x, y, z and the bottom row (B, A, ZR) is a, b, c, as on a pad in MUGEN. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or ZR; with enough power, Y casts Explosion.
+
 Special moves follow each character's `.cmd` file. Hold back to guard.
+
+Music: each stage plays its own track; the menu uses `data/menu.mp3`, the select screens `data/select.mp3` and the victory screen `data/win.mp3`.
 
 ## How it works
 
@@ -92,7 +96,7 @@ The stage `.def` sets the background layers and the music.
   chars/      one folder per character
   stages/     stage .def and .sff files
   sound/      stage music (.mp3)
-  data/       fight.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
+  data/       fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
 ```
 
 ## Adding characters
@@ -121,6 +125,8 @@ The path is relative to `/switch/Mugen-NX2/`.
 
 **Menu music:** replace `data/menu.mp3`, keeping the same name.
 
+**Announcer and sounds:** the round announcer comes from `data/fight.snd` (Round 1–3, Fight, K.O.), hit sounds from `data/common.snd`, and voices from each character's own `.snd`, as in MUGEN.
+
 MP3 only. Tracks loop automatically.
 
 ## Limitations
@@ -134,7 +140,7 @@ This is a custom engine and still incomplete. What is missing:
 - The screenpack's lifebar and select screen are not used; the game has its own.
 
 **Effects and moves**
-- Ignored controllers: `AfterImage`, `AfterImageTime`, `BGPalFX`, `EnvColor`, `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `FallEnvShake`, `GameMakeAnim`, `MakeDust`, `StopSnd`, `ForceFeedback` and character `RemapPal`.
+- Ignored controllers: `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `GameMakeAnim`, `MakeDust`, `StopSnd` and `ForceFeedback`.
 - Some effects may look different from the original MUGEN.
 
 **Modes and content**
@@ -142,7 +148,7 @@ This is a custom engine and still incomplete. What is missing:
 - No online play.
 - No story, intros or endings (storyboards).
 - The victory quote is generic, not the character's own.
-- In-game text is in Portuguese only.
+- Intros cannot be skipped.
 
 ## Troubleshooting
 

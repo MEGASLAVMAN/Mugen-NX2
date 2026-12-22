@@ -52,18 +52,19 @@ struct SndBank {
     }
 };
 struct Mixer {
-    struct Voice { std::shared_ptr<Clip> c; double pos = 0; float vol = 1; };
+    struct Voice { std::shared_ptr<Clip> c; double pos = 0; float vol = 1; int chan = -1; };
     // musica de fundo (MP3 em streaming, em loop)
     std::vector<uint8_t> mdat; size_t mpos = 0; mp3dec_t mdec; bool mon = false; int mrate = 44100; std::vector<int16_t> mq; size_t mqi = 0; double mfrac = 0; float mvol = 0.55f;
-    void playMusic(const std::string& path) {
+    bool mloop = true;
+    void playMusic(const std::string& path, bool loop = true) {
         std::vector<uint8_t> d; FILE* f = fopen(path.c_str(), "rb"); if (!f) return; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
         if (n > 0) { d.resize(n); if (fread(d.data(), 1, n, f) != (size_t)n) d.clear(); } fclose(f); if (d.empty()) return;
-        std::lock_guard<std::mutex> l(m); mdat.swap(d); mpos = 0; mp3dec_init(&mdec); mq.clear(); mqi = 0; mfrac = 0; mon = true;
+        std::lock_guard<std::mutex> l(m); mdat.swap(d); mpos = 0; mp3dec_init(&mdec); mq.clear(); mqi = 0; mfrac = 0; mon = true; mloop = loop;
     }
     void stopMusic() { std::lock_guard<std::mutex> l(m); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     bool musicFill() { // decodifica mais um quadro para mq (estereo, taxa original)
         for (int tries = 0; tries < 8; tries++) {
-            if (mpos >= mdat.size()) { mpos = 0; mp3dec_init(&mdec); }
+            if (mpos >= mdat.size()) { if (!mloop) return false; mpos = 0; mp3dec_init(&mdec); }
             mp3dec_frame_info_t info; short pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
             int s = mp3dec_decode_frame(&mdec, mdat.data() + mpos, (int)(mdat.size() - mpos), pcm, &info);
             if (info.frame_bytes <= 0) { mpos = mdat.size(); continue; } mpos += info.frame_bytes;
@@ -74,9 +75,10 @@ struct Mixer {
         return false;
     }
     std::vector<Voice> v; std::mutex m; int outRate = 48000; float master = 0.7f;
-    void play(const std::shared_ptr<Clip>& c, float vol = 1) {
+    void play(const std::shared_ptr<Clip>& c, float vol = 1, int chan = -1) {
         if (!c || c->frames() < 2) return; std::lock_guard<std::mutex> l(m);
-        if (v.size() >= 32) v.erase(v.begin()); Voice x; x.c = c; x.vol = vol; v.push_back(x);
+        if (chan >= 0) for (size_t i = 0; i < v.size();) { if (v[i].chan == chan) v.erase(v.begin() + i); else i++; } // mesmo canal: corta a voz anterior
+        if (v.size() >= 32) v.erase(v.begin()); Voice x; x.c = c; x.vol = vol; x.chan = chan; v.push_back(x);
     }
     void stopAll() { std::lock_guard<std::mutex> l(m); v.clear(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     // gera n quadros estereo intercalados (int16)

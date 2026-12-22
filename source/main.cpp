@@ -22,11 +22,11 @@ static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
     down = 0; static unsigned prev[2] = {0, 0}; (void)prev;
     if (d & HidNpadButton_Left) down |= B_LEFT; if (d & HidNpadButton_Right) down |= B_RIGHT; if (d & HidNpadButton_Up) down |= B_UP; if (d & HidNpadButton_Down) down |= B_DOWN;
     if (d & HidNpadButton_A) down |= B_OK; if (d & HidNpadButton_B) down |= B_BACK; if (d & HidNpadButton_Plus) down |= B_START; if (d & HidNpadButton_L) down |= B_L; if (d & HidNpadButton_R) down |= B_R;
-    // luta: Y=a, X=b, R=c, B=x, A=y, L=z, Minus=start (como no teste anterior)
+    // luta no padrao MUGEN/Ikemen de controle: fila de cima x y z = Y X R; fila de baixo a b c = B A ZR; L e ZL repetem z e c; Minus = start do MUGEN
     int m = held & (B_LEFT | B_RIGHT | B_UP | B_DOWN) ? 0 : 0; fight = 0;
     if (l) fight |= K_L; if (r) fight |= K_R; if (u) fight |= K_U; if (dn) fight |= K_D; (void)m;
-    if (h & HidNpadButton_Y) fight |= K_A; if (h & HidNpadButton_X) fight |= K_B; if (h & HidNpadButton_R) fight |= K_C;
-    if (h & HidNpadButton_B) fight |= K_X; if (h & HidNpadButton_A) fight |= K_Y; if (h & HidNpadButton_L) fight |= K_Z; if (h & HidNpadButton_Minus) fight |= K_S;
+    if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & (HidNpadButton_ZR | HidNpadButton_ZL)) fight |= K_C;
+    if (h & HidNpadButton_Y) fight |= K_X; if (h & HidNpadButton_X) fight |= K_Y; if (h & (HidNpadButton_R | HidNpadButton_L)) fight |= K_Z; if (h & HidNpadButton_Minus) fight |= K_S;
 }
 
 static Mixer g_mixer; static bool g_audioRun = true; static Thread g_athr; static bool g_audioOk = false;
@@ -48,7 +48,9 @@ int main(int argc, char** argv) {
     GlesGfx gfx; gfx.init(1280, 720, lg);
     if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) { g_mixer.outRate = audoutGetSampleRate(); if (g_mixer.outRate < 8000) g_mixer.outRate = 48000; g_audioOk = R_SUCCEEDED(threadCreate(&g_athr, audioThread, NULL, NULL, 0x10000, 0x2B, -2)) && R_SUCCEEDED(threadStart(&g_athr)); }
     if (lg) fprintf(lg, "audio: %d (%d Hz)\n", (int)g_audioOk, g_mixer.outRate);
-    static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; app.init("sdmc:/switch/Mugen-NX2/", lg);
+    static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; // idioma inicial = o do console (options.cfg tem prioridade)
+    if (R_SUCCEEDED(setInitialize())) { u64 code = 0; if (R_SUCCEEDED(setGetSystemLanguage(&code))) gOpts().lang = memcmp(&code, "pt", 2) != 0; setExit(); }
+    app.init("sdmc:/switch/Mugen-NX2/", lg);
     u64 t0 = armGetSystemTick(); int frames = 0;
     while (appletMainLoop() && !app.quit) {
         Input in; padUpdate(&pad2); in.pad2 = padIsNpadActive(&pad2, HidNpadIdType_No2) || (padGetStyleSet(&pad2) != 0);
