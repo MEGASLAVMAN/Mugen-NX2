@@ -151,7 +151,6 @@ Somente MP3. As faixas repetem sozinhas.
 - Sem jogo online.
 - Sem histórias, aberturas e finais (storyboards).
 - A frase de vitória é genérica, não a de cada personagem.
-- Não dá para pular as introduções.
 
 ## Compilar
 

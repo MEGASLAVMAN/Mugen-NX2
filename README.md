@@ -153,7 +153,6 @@ This is a custom engine and still incomplete. What is missing:
 - No online play.
 - No story, intros or endings (storyboards).
 - The victory quote is generic, not the character's own.
-- Intros cannot be skipped.
 
 ## Troubleshooting
 
