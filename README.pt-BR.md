@@ -94,7 +94,7 @@ O `.def` do cenário define as camadas do fundo e a música.
   chars/      uma pasta por personagem
   stages/     arquivos .def e .sff dos cenários
   sound/      músicas dos cenários (.mp3)
-  data/       fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
+  data/       Lifebar/ (barra usada pelo system.def), fight.def, fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
 ```
 
 ## Adicionar personagens
@@ -125,7 +125,7 @@ O caminho é contado a partir de `/switch/Mugen-NX2/`.
 
 Somente MP3. As faixas repetem sozinhas.
 
-**Narrador e sons:** o narrador vem de `data/fight.snd` (Round 1 a 3, Fight, K.O.), os sons de golpe de `data/common.snd` e as vozes do `.snd` de cada personagem, como no MUGEN.
+**Barra de luta, narrador e sons:** a barra é lida do próprio pacote (`data/Lifebar/fight.def` ou `data/fight.def`): vida e faixa de dano, barra de poder, retratos, nomes, tempo, contador de combo, marcas de vitória, animações de round e K.O., tempos da introdução e voz do narrador. Os sons de golpe vêm do `common.snd` dela e as vozes do `.snd` de cada personagem, como no MUGEN.
 
 ## Limitações
 
@@ -135,10 +135,10 @@ Somente MP3. As faixas repetem sozinhas.
 - Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
 - Música somente em MP3.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
-- A barra de vida e a tela de seleção do screenpack não são usadas; o jogo tem as suas.
+- A tela de seleção do screenpack não é usada; o jogo tem a sua. As barras de guarda e de atordoamento não são desenhadas.
 
 **Efeitos e golpes**
-- Controllers ignorados: `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `GameMakeAnim`, `MakeDust`, `StopSnd` e `ForceFeedback`.
+- Controllers ignorados: `Zoom`, `Offset`, `GameMakeAnim`, `MakeDust` e `ForceFeedback`. `ReversalDef` ainda não foi implementado.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
 
 **Modos e conteúdo**

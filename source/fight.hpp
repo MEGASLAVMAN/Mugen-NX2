@@ -19,7 +19,7 @@ struct HitDef {
     bool active = false;
     int attState = 0;          // bits: 1=S 2=C 4=A
     int attType = 0;           // 1=N 2=S 4=H ; classe: 1=A(attack) 2=T 4=P  (bits separados abaixo)
-    int attClass = 0;
+    int attClass = 0; int pairs = 0; int p1spr = 1, p2spr = 0; // pairs: 9 bits (N,S,H) x (A,T,P)
     std::string hitflag = "maf", guardflag = "";
     int dmgHit = 0, dmgGuard = 0; int hsG = 5, hsN = 0, gsG = 6, gsN = 0; bool hsC = true, gsC = true; int sparkN = -1, gSparkN = -1; bool sparkC = true, gSparkC = true; double sparkX = 0, sparkY = 0;
     int p1pause = 0, p2shake = 0, gp1 = 0, gp2 = 0;
@@ -61,7 +61,7 @@ struct Char {
     int vars[60] = {0}, sysvars[5] = {0}; double fvars[40] = {0}, sysfvars[5] = {0};
     int hitpause = 0; int hitshakeLeft = 0; int hitTimeLeft = 0; int pauseMove = 0;
     HitDef hd; GetHit gh; int moveContact = 0, moveHit = 0, moveGuarded = 0, moveAge = 0, hitCount = 0, uniqHit = 0; int hitFall = 0;
-    int juggle = 0; int juggleUsed = 0; double defMul = 1.0, atkMul = 1.0;
+    int juggle = 0; int juggleUsed = 0; double defMul = 1.0, atkMul = 1.0; int combo = 0, comboAge = 1000, koType = 0;
     int notHitBy = 0; int notHitByTime = 0; // mascara simples (bits: ver nhbMask)
     int nhbStates = 0, nhbTypes = 0;
     std::string name;
@@ -77,6 +77,7 @@ struct Char {
     Char* bindTo = nullptr; int bindTime = 0; double bindX = 0, bindY = 0; int bindFace = 0;
     std::vector<Char*> targets;
     double angVal = 0, drawAng = 0, drawSX = 1, drawSY = 1; int pfxT = 0; float pfxAdd[3] = {0, 0, 0}, pfxMul[3] = {1, 1, 1}, pfxSinA[3] = {0, 0, 0}; int pfxPer = 0; // angulo e palfx
+    int sprPri = 0; bool noBound = false; double pushF = 0, pushB = 0; struct Ovr { int state = 0, pairs = 0, stateno = -1, time = 0; } ovr[8]; // HitOverride
     int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko
     int rsG = -1, rsI = 0, rdG = -1, rdI = 0; // RemapPal de efeitos (paletas fora do grupo 1)
     double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
@@ -227,6 +228,7 @@ inline bool Char::enter(int no) {
     if (auto n = P("movetype")) { int v = symMove(symText(n)); if (v >= 0) movetype = v; }
     if (auto n = P("physics")) { int v = symPhys(symText(n)); if (v >= 0) physics = v; }
     if (auto n = P("juggle")) juggle = ev(n).n();
+    if (auto n = P("sprpriority")) sprPri = ev(n).n();
     if (auto n = P("poweradd")) power = std::min(powermax, power + ev(n).n());
     if (auto n = P("ctrl")) ctrl = ev(n).n() != 0;
     if (auto n = P("velset")) {
@@ -545,7 +547,7 @@ inline void setHitFlags(HitDef& h, const std::string& attr) {
     while (std::getline(ss, t, ',')) {
         t = lower(trim(t));
         if (idx == 0) { for (char ch : t) { if (ch == 's') h.attState |= 1; if (ch == 'c') h.attState |= 2; if (ch == 'a') h.attState |= 4; } }
-        else { if (t == "na" || t == "sa" || t == "ha") h.attClass |= 1; if (t == "nt" || t == "st" || t == "ht") h.attClass |= 2; if (t == "np" || t == "sp" || t == "hp") h.attClass |= 4; }
+        else { if (t.size() >= 2) { int ki = t[0] == 'n' ? 0 : t[0] == 's' ? 1 : t[0] == 'h' ? 2 : -1, cl = t[1] == 'a' ? 0 : t[1] == 't' ? 1 : t[1] == 'p' ? 2 : -1; if (ki >= 0 && cl >= 0) h.pairs |= 1 << (ki * 3 + cl); } if (t == "na" || t == "sa" || t == "ha") h.attClass |= 1; if (t == "nt" || t == "st" || t == "ht") h.attClass |= 2; if (t == "np" || t == "sp" || t == "hp") h.attClass |= 4; }
         idx++;
     }
 }
@@ -595,6 +597,12 @@ inline void Char::exec(const Ctrl& c) {
     if (t == "posadd") { x += D("x") * facing; y += D("y"); return; }
     if (t == "posfreeze") return;
     if (t == "turn") { facing = -facing; return; }
+    if (t == "sprpriority") { sprPri = I("value", sprPri); return; }
+    if (t == "screenbound") { if (I("value", 0) == 0) noBound = true; return; }
+    if (t == "width") { const Node* n = P("player"); if (!n) n = P("value"); if (n) { pushF = ev(listAt(n, 0)).d(); if (listAt(n, 1)) pushB = ev(listAt(n, 1)).d(); } return; }
+    if (t == "stopsnd") { int ch = I("channel", -1); W->sounds.push_back({W->tick, slot, -1, 0, false, 0.f, ch < 0 ? -(slot + 1) : slot * 1000 + ch}); return; }
+    if (t == "hitoverride") { int sl = std::max(0, std::min(7, I("slot", 0))); HitDef tmp; if (auto n = P("attr")) { std::string s; if (n->k == Node::List) { for (size_t i = 0; i < n->a.size(); i++) { if (i) s += ","; s += symText(n->a[i].get()); } } else s = symText(n); setHitFlags(tmp, s); }
+        Ovr& o = ovr[sl]; o.state = tmp.attState; o.pairs = tmp.pairs; o.stateno = I("stateno", -1); o.time = I("time", 1); return; }
     if (t == "statetypeset") {
         if (auto n = P("statetype")) { int v = symState(symText(n)); if (v >= 0) statetype = v; }
         if (auto n = P("movetype")) { int v = symMove(symText(n)); if (v >= 0) movetype = v; }
@@ -620,6 +628,7 @@ inline void Char::exec(const Ctrl& c) {
     auto parseHD = [&]() -> HitDef {
         HitDef h; h.active = true; h.hitsDone = 0;
         if (auto n = P("attr")) { std::string s; if (n->k == Node::List) { for (size_t i = 0; i < n->a.size(); i++) { if (i) s += ","; s += symText(n->a[i].get()); } } else s = symText(n); setHitFlags(h, s); }
+        h.p1spr = I("p1sprpriority", 1); h.p2spr = I("p2sprpriority", 0);
         if (auto n = P("hitflag")) h.hitflag = symText(n);
         if (auto n = P("guardflag")) h.guardflag = symText(n);
         if (auto n = P("damage")) { h.dmgHit = ev(listAt(n, 0)).n(); h.dmgGuard = listAt(n, 1) ? ev(listAt(n, 1)).n() : 0; }
@@ -637,7 +646,11 @@ inline void Char::exec(const Ctrl& c) {
         h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = I("numhits", 1); h.id = I("id", 0); h.chainid = I("chainid", -1);
         h.esT = I("envshake.time", 0); h.esF = I("envshake.freq", 60); h.esA = D("envshake.ampl", -4); h.esP = D("envshake.phase", 0);
         h.fsT = I("fall.envshake.time", 0); h.fsF = I("fall.envshake.freq", 60); h.fsA = D("fall.envshake.ampl", -4); h.fsP = D("fall.envshake.phase", 0);
-        h.guardDist = D("guard.dist", 0); h.getPowerHit = I("getpower", h.dmgHit * 7 / 10);
+        h.guardDist = D("guard.dist", 0); h.kill = I("kill", 1); h.guardKill = I("guard.kill", 1);
+        // poder como no MUGEN: quem bate ganha 0.7 do dano, quem apanha 0.6; no bloqueio, metade
+        h.getPowerHit = (int)(h.dmgHit * 0.7); h.getPowerGuard = h.getPowerHit / 2; h.givePowerHit = (int)(h.dmgHit * 0.6); h.givePowerGuard = h.givePowerHit / 2;
+        if (auto n = P("getpower")) { h.getPowerHit = ev(listAt(n, 0)).n(); h.getPowerGuard = listAt(n, 1) ? ev(listAt(n, 1)).n() : h.getPowerHit / 2; }
+        if (auto n = P("givepower")) { h.givePowerHit = ev(listAt(n, 0)).n(); h.givePowerGuard = listAt(n, 1) ? ev(listAt(n, 1)).n() : h.givePowerHit / 2; }
         { auto sref = [&](const Node* n, bool& cm, int& no) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S' || s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { cm = (s[0] == 'f' || s[0] == 'F'); no = atoi(s.c_str() + 1); } else { cm = true; no = ev(n).n(); } };
           if (auto n = P("sparkno")) sref(n, h.sparkC, h.sparkN); if (auto n = P("guard.sparkno")) sref(n, h.gSparkC, h.gSparkN);
           if (auto n = P("sparkxy")) { h.sparkX = ev(listAt(n, 0)).d(); if (listAt(n, 1)) h.sparkY = ev(listAt(n, 1)).d(); } }
@@ -778,9 +791,9 @@ inline void Char::exec(const Ctrl& c) {
         if (auto n = P("mul")) for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) pfxMul[i] = (float)ev(q).d() / 256.f;
         if (auto n = P("sinadd")) { for (int i = 0; i < 3; i++) if (auto q = listAt(n, i)) pfxSinA[i] = (float)ev(q).d() / 256.f; if (auto q = listAt(n, 3)) pfxPer = (int)ev(q).d(); }
         return; }
-    static const char* ignored[] = {"stopsnd",
-        "null", "forcefeedback", "sprpriority", "screenbound", "zoom", "gamemakeanim", "hitoverride",
-        "reversaldef", "width", "offset", "makedust", "displaytoclipboard",
+    static const char* ignored[] = {
+        "null", "forcefeedback", "zoom", "gamemakeanim",
+        "reversaldef", "offset", "makedust", "displaytoclipboard",
         "appendtoclipboard", "clearclipboard", "dispositionmod", nullptr};
     for (int i = 0; ignored[i]; i++) if (t == ignored[i]) return;
     W->unknownCtrl.insert(t);
@@ -834,7 +847,7 @@ inline void Char::tickProj() {
 
 inline void Char::tick() {
     if (isProj) { tickProj(); return; }
-    born = true; asp = 0; noPush = false; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
+    born = true; asp = 0; noBound = false; pushF = pushB = 0; noPush = false; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
     changed = false;
     updateCommands();
     if (hitshakeLeft > 0) hitshakeLeft--;
@@ -858,6 +871,7 @@ inline void Char::tick() {
     stepAnim(); time++;
     if (hitTimeLeft > 0) hitTimeLeft--;
     if (notHitByTime > 0 && --notHitByTime == 0) nhbStates = 0;
+    for (auto& o : ovr) if (o.time > 0) o.time--;
     // chao
     if (statetype != ST_A && (physics == PH_S || physics == PH_C) && y > 0) y = 0;
     recordAfterImage();
@@ -901,6 +915,7 @@ inline void World::resolveHits() {
             bool can = d->statetype == ST_A ? has('a') : d->statetype == ST_C ? (has('l') || has('m')) : d->statetype == ST_S ? (has('h') || has('m')) : has('d');
             if (d->movetype == MT_H && d->hitFall && !has('f')) can = false;
             if (!can) continue;
+            { bool over = false; for (auto& o : d->ovr) if (o.time != 0 && o.stateno >= 0 && (o.state & h.attState) && (o.pairs & h.pairs)) { a->moveContact = 1; a->moveAge = 0; a->hd.hitsDone++; d->changeState(o.stateno); d->changed = false; over = true; break; } if (over) break; }
             // defesa
             bool guard = false; const std::string& gf = h.guardflag;
             int dk = heldKeys(d->hist[d->hhead]); bool dBack = dk & K_L;
@@ -909,8 +924,11 @@ inline void World::resolveHits() {
                         (d->statetype == ST_C && (gf.find('l') != std::string::npos || gf.find('m') != std::string::npos));
             }
             int dmg = guard ? h.dmgGuard : h.dmgHit;
-            dmg = (int)(dmg * a->atkMul / d->defMul);
-            d->life = std::max(0, d->life - dmg);
+            { const Char* ar = a->root ? a->root : a; double atk = ar->constD("data.attack", 100) / 100.0, def = d->constD("data.defence", 100) / 100.0; if (d->movetype == MT_H && d->hitFall) def *= 1.0 + d->constD("data.fall.defence_up", 50) / 100.0;
+              dmg = (int)lround(dmg * atk * a->atkMul / std::max(0.01, def * d->defMul)); }
+            d->life = std::max((guard ? h.guardKill : h.kill) || d->life <= 0 ? 0 : 1, d->life - dmg);
+            if (guard) d->koType = 4; else d->koType = (h.pairs & 0222) ? 3 : (h.pairs & 0700) ? 2 : (h.pairs & 070) ? 1 : 0;
+            if (!guard) { d->combo = d->movetype == MT_H && d->combo > 0 ? d->combo + 1 : 1; d->comboAge = 0; }
             d->gh = GetHit(); d->gh.damage = dmg; d->gh.animtype = h.animtype; d->gh.fsT = h.fsT; d->gh.fsF = h.fsF; d->gh.fsA = h.fsA; d->gh.fsP = h.fsP; if (!guard) shake(h.esT, h.esF, h.esA, h.esP); d->gh.groundtype = h.gType; d->gh.airtype = h.aType;
             d->gh.xvel = d->statetype == ST_A ? h.avx : h.gvx; d->gh.yvel = d->statetype == ST_A ? h.avy : h.gvy;
             if (guard) d->gh.xvel = h.gGuardVx != 0 ? h.gGuardVx : h.gvx * 0.7;
@@ -924,14 +942,15 @@ inline void World::resolveHits() {
             if (guard) sounds.push_back({tick, a->slot, h.gsG, h.gsN, h.gsC, 1.0f}); else sounds.push_back({tick, a->slot, h.hsG, h.hsN, h.hsC, 1.0f});
             { int sn = guard ? (h.gSparkN >= 0 ? h.gSparkN : (int)a->constD("data.guard.sparkno", 40)) : (h.sparkN >= 0 ? h.sparkN : (int)a->constD("data.sparkno", 2)); bool sc = guard ? h.gSparkC : h.sparkC;
               if (sc) spawnFx(a, sn, d->x + d->frontW() * d->facing - h.sparkX * a->facing, a->y + h.sparkY, a->facing); else if (a->cd->air.count(sn)) { Explod e; e.owner = a; e.anim = sn; e.x = d->x + d->frontW() * d->facing - h.sparkX * a->facing; e.y = a->y + h.sparkY; e.facing = a->facing; e.bound = 0; explods.push_back(e); } }
-            if (a->isProj && a->parent) { Char* pr = a->parent; pr->moveAge = 0; pr->moveContact = 1; if (guard) pr->moveGuarded = 1; else pr->moveHit = 1; pr->hitCount++; pr->power = std::min(pr->powermax, pr->power + (guard ? 0 : h.getPowerHit)); }
+            if (a->isProj && a->parent) { Char* pr = a->parent; pr->moveAge = 0; pr->moveContact = 1; if (guard) pr->moveGuarded = 1; else pr->moveHit = 1; pr->hitCount++; pr->power = std::min(pr->powermax, pr->power + (guard ? h.getPowerGuard : h.getPowerHit)); }
             a->moveAge = 0; a->moveContact = 1; if (guard) a->moveGuarded = 1; else a->moveHit = 1; a->hitCount++; a->hd.hitsDone++; a->uniqHit++;
-            a->power = std::min(a->powermax, a->power + (guard ? 0 : h.getPowerHit));
-            d->power = std::min(d->powermax, d->power + (guard ? dmg / 2 : dmg / 2));
+            a->power = std::min(a->powermax, a->power + (guard ? h.getPowerGuard : h.getPowerHit));
+            d->power = std::min(d->powermax, d->power + (guard ? h.givePowerGuard : h.givePowerHit));
             int target = guard ? (d->statetype == ST_C ? 152 : d->statetype == ST_A ? 154 : 150) : (d->statetype == ST_C ? 5010 : d->statetype == ST_A ? 5020 : 5000);
             if (h.p2stateno >= 0) target = h.p2stateno;
             if (a->hd.hitsDone <= 1) { a->targets.clear(); if (a->root) a->root->targets.clear(); }
             a->targets.push_back(d); { Char* ro = a->root ? a->root : nullptr; if (ro) ro->targets.push_back(d); }
+            a->sprPri = h.p1spr; d->sprPri = h.p2spr;
             if (h.p2stateno >= 0) d->changeStateFrom(a->isProj && a->parent ? a->parent->cd : a->cd, target); else d->changeState(target); d->movetype = MT_H; d->changed = false;
             { int hp = d->hitpause; d->hitpause = 0; for (int gd = 0; gd < 4; gd++) { d->changed = false; d->runBlock(d->stateno, true); if (!d->changed) break; } d->hitpause = hp; d->changed = false; }
             if (h.p1stateno >= 0) { a->changeState(h.p1stateno); a->changed = false; }
@@ -988,7 +1007,7 @@ inline void World::step() {
     // empurrao
     if (ch.size() >= 2) {
         Char* a = ch[0]; Char* b = ch[1];
-        double dist = fabs(a->x - b->x), min = a->frontW() + b->frontW();
+        double dist = fabs(a->x - b->x), min = a->frontW() + b->frontW() + a->pushF + b->pushF;
         if (dist < min && fabs(a->y - b->y) < 40) { double push = (min - dist) / 2; if (a->x <= b->x) { a->x -= push; b->x += push; } else { a->x += push; b->x -= push; } }
     }
     for (Char* c : ch) { if (c->isHelper) continue; if (c->x < stageL) c->x = stageL; if (c->x > stageR) c->x = stageR; }

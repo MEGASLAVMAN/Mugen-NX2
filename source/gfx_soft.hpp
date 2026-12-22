@@ -20,6 +20,8 @@ struct SoftGfx : Gfx {
         double w = t.w * sx, h = t.h * sy; double left = flipH ? x - (t.w - ax) * sx : x - ax * sx, top = y - ay * sy;
         double ca = cos(rot), sa = sin(rot); bool rt = rot != 0; double R = rt ? sqrt(w * w + h * h) + std::fabs(left - x) + std::fabs(top - y) : 0;
         double ylo = std::min(top, top + h), yhi = std::max(top, top + h); /* sy negativo = espelhado (sombra) */ int x0 = rt ? std::max(0, (int)(x - R)) : std::max(0, (int)floor(left)), x1 = rt ? std::min(W, (int)(x + R)) : std::min(W, (int)ceil(left + w)), y0 = rt ? std::max(0, (int)(y - R)) : std::max(0, (int)floor(ylo)), y1 = rt ? std::min(H, (int)(y + R)) : std::min(H, (int)ceil(yhi));
+        if (clipL > 0) x0 = std::max(x0, (int)std::min((double)W, floor(clipL + 0.5))); if (clipR < W) x1 = std::min(x1, (int)std::max(0.0, floor(clipR + 0.5)));
+        if (clipT > 0) y0 = std::max(y0, (int)std::min((double)H, floor(clipT + 0.5))); if (clipB < H) y1 = std::min(y1, (int)std::max(0.0, floor(clipB + 0.5)));
         for (int j = y0; j < y1; j++) {
             for (int i = x0; i < x1; i++) {
                 double px = i + 0.5, py = j + 0.5; if (rt) { double dx = px - x, dy = py - y; px = x + dx * ca - dy * sa; py = y + dx * sa + dy * ca; }

@@ -7,7 +7,7 @@
 namespace mgn {
 struct GlesGfx : Gfx {
     int W = 1280, H = 720; GLuint prog = 0, vao = 0, vbo = 0; GLint uRect, uScreen, uAlpha, uFlip, uUvs;
-    struct Tex { GLuint id = 0; int w = 0, h = 0; bool ok = false; size_t bytes = 0; std::list<uint64_t>::iterator it; };
+    struct Tex { GLuint id = 0; int w = 0, h = 0; bool ok = false; size_t bytes = 0; std::list<uint64_t>::iterator it; int ox = 0, oy = 0; }; // ox/oy: borda transparente cortada
     std::unordered_map<int, Tex> imgs; std::unordered_map<uint64_t, Tex> cache; std::list<uint64_t> lru; size_t used = 0, budget = 220u * 1024 * 1024;
     FILE* lg = nullptr;
     int width() override { return W; } int height() override { return H; }
@@ -32,6 +32,11 @@ struct GlesGfx : Gfx {
         uint64_t key = ((uint64_t)(uintptr_t)&s * 1000003ull) ^ (uint64_t)k; auto it = cache.find(key);
         if (it != cache.end()) { lru.erase(it->second.it); lru.push_front(key); it->second.it = lru.begin(); return it->second; }
         Tex t; std::vector<uint32_t> px; t.ok = s.decode(k, px, t.w, t.h);
+        if (t.ok && (long)t.w * t.h > 300000) { // quadros grandes (ex.: ROUND/KO em tela cheia) sao quase todos transparentes: guarda so a parte visivel
+            int x0 = t.w, y0 = t.h, x1 = -1, y1 = -1; for (int j = 0; j < t.h; j++) for (int i = 0; i < t.w; i++) if (px[(size_t)j * t.w + i] >> 24) { x0 = std::min(x0, i); x1 = std::max(x1, i); y0 = std::min(y0, j); y1 = std::max(y1, j); }
+            if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+            int cw = x1 - x0 + 1, ch = y1 - y0 + 1; std::vector<uint32_t> c((size_t)cw * ch); for (int j = 0; j < ch; j++) memcpy(&c[(size_t)j * cw], &px[(size_t)(y0 + j) * t.w + x0], (size_t)cw * 4); px.swap(c); t.ox = x0; t.oy = y0; t.w = cw; t.h = ch;
+        }
         if (t.ok && (long)t.w * t.h > 0) {
             t.bytes = (size_t)t.w * t.h * 4; while (used + t.bytes > budget && !lru.empty()) { uint64_t old = lru.back(); lru.pop_back(); auto o = cache.find(old); if (o != cache.end()) { glDeleteTextures(1, &o->second.id); used -= o->second.bytes; cache.erase(o); } }
             glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id); glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -42,6 +47,7 @@ struct GlesGfx : Gfx {
         }
         lru.push_front(key); t.it = lru.begin(); return cache[key] = t;
     }
+    void prewarm(Sff& s, int k) override { tex(s, k); }
     void blend(int trans) {
         if (trans == 3) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA); }
         else if (trans == 1) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
@@ -51,13 +57,14 @@ struct GlesGfx : Gfx {
     void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override {
         if (trans >= 1000) { sprite(s, k, x, y, sx, sy, flipH, 3, 1.0 - (trans - 1000) / 256.0); sprite(s, k, x, y, sx, sy, flipH, 1, alpha); return; }
         Tex& t = tex(s, k); k &= 0xFFFFF; if (!t.ok || !t.id) return; const SprNode& sn = s.spr[k]; double w = t.w * sx, h = t.h * sy;
-        double left = flipH ? x - (t.w - sn.x) * sx : x - sn.x * sx, top = y - sn.y * sy;
+        int ax = sn.x - t.ox, ay = sn.y - t.oy; double left = flipH ? x - (t.w - ax) * sx : x - ax * sx, top = y - ay * sy;
         if (left > W || std::min(top, top + h) > H || left + w < 0 || std::max(top, top + h) < 0) return;
         blend(trans); glBindTexture(GL_TEXTURE_2D, t.id); glUniform1i(glGetUniformLocation(prog, "tex"), 0);
         glUniform1f(glGetUniformLocation(prog, "useTex"), 1.0f); glUniform4f(glGetUniformLocation(prog, "color"), 1, 1, 1, (float)alpha);
         glUniform4f(uUvs, 0, 0, 1, 1); glUniform4f(uRect, (float)left, (float)top, (float)w, (float)h); glUniform1f(uFlip, flipH ? 1.0f : 0.0f);
         glUniform2f(glGetUniformLocation(prog, "pivot"), (float)x, (float)y); glUniform2f(glGetUniformLocation(prog, "rotcs"), (float)cos(rot), (float)sin(rot)); glUniform3f(glGetUniformLocation(prog, "fxm"), fxMul[0], fxMul[1], fxMul[2]); glUniform3f(glGetUniformLocation(prog, "fxa"), fxAdd[0], fxAdd[1], fxAdd[2]);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
+        bool clip = clipL > -1e8 || clipR < 1e8 || clipT > -1e8 || clipB < 1e8; if (clip) { int cl = (int)std::max(0.0, floor(clipL + 0.5)), cr = (int)std::min((double)W, floor(clipR + 0.5)), ct = (int)std::max(0.0, floor(clipT + 0.5)), cb = (int)std::min((double)H, floor(clipB + 0.5)); glEnable(GL_SCISSOR_TEST); glScissor(cl, H - cb, std::max(0, cr - cl), std::max(0, cb - ct)); }
+        glDrawArrays(GL_TRIANGLES, 0, 6); if (clip) glDisable(GL_SCISSOR_TEST);
         glUniform2f(glGetUniformLocation(prog, "rotcs"), 1.0f, 0.0f); glUniform3f(glGetUniformLocation(prog, "fxm"), 1, 1, 1); glUniform3f(glGetUniformLocation(prog, "fxa"), 0, 0, 0);
     }
     void rect(double x, double y, double w, double h, float r, float g, float b, float a) override {

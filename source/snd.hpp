@@ -80,6 +80,7 @@ struct Mixer {
         if (chan >= 0) for (size_t i = 0; i < v.size();) { if (v[i].chan == chan) v.erase(v.begin() + i); else i++; } // mesmo canal: corta a voz anterior
         if (v.size() >= 32) v.erase(v.begin()); Voice x; x.c = c; x.vol = vol; x.chan = chan; v.push_back(x);
     }
+    void stop(int chan) { std::lock_guard<std::mutex> l(m); for (size_t i = 0; i < v.size();) { bool hit = chan >= 0 ? v[i].chan == chan : (v[i].chan >= 0 && v[i].chan / 1000 == -chan - 1); if (hit) v.erase(v.begin() + i); else i++; } }
     void stopAll() { std::lock_guard<std::mutex> l(m); v.clear(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     // gera n quadros estereo intercalados (int16)
     void mix(int16_t* out, int n) {

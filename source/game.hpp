@@ -1,5 +1,6 @@
 // Jogo: carrega personagens/cenario, roda o motor e desenha via Gfx (independente de plataforma)
 #pragma once
+#include "lifebar.hpp"
 #include "snd.hpp"
 #include "fight.hpp"
 #include "sff.hpp"
@@ -66,18 +67,18 @@ struct Player {
     CharData cd; Char c; Sff sff; bool ai = false; int aiTimer = 0, aiMode = 0, aiBurst = 0, aiGuard = -1; int mask = 0;
 };
 
-static inline void airTrans(const std::string& t0, int& tr, double& al) {
-    tr = 0; al = 1.0; std::string t; for (char ch : t0) t += (char)tolower((unsigned char)ch); if (t.empty()) return;
-    if (t[0] == 's') { tr = 2; return; }
-    if (t[0] != 'a') return;
-    if (t.size() >= 2 && t[1] == 's') { int sv = 256, dv = 256; sscanf(t.c_str() + 2, "%d", &sv); size_t p = t.find('d'); if (p != std::string::npos) sscanf(t.c_str() + p + 1, "%d", &dv); al = std::min(1.0, sv / 256.0); tr = dv >= 256 ? 1 : (dv > 0 ? 1000 + dv : 0); return; /* ASxDy: soma e escurece o fundo */ }
-    tr = 1; if (t.size() >= 2 && t[1] == '1') al = 0.5;
-}
+
 struct Opts { int diff = 4, secs = 99, lifePct = 100, rounds = 2, sfx = 70, music = 55, lang = 0; }; // lang: 0 portugues, 1 ingles
 inline Opts& gOpts() { static Opts o; return o; }
 inline const char* tr(const char* pt, const char* en) { return gOpts().lang ? en : pt; }
 
 struct Game {
+    Lifebar lb; std::vector<int> icons[2]; int cmbHits[2] = {0, 0}, cmbAge[2] = {1000, 1000}, postT = 0, lastLv[2] = {0, 0}; // barra do fight.def
+    int warmRound = -1; bool warmed = false;
+    int fightAt() const { return lb.ok ? (int)lb.num("round", "callfight.time", 0, 60) : 60; }
+    int ctrlAt() const { return fightAt() + (lb.ok ? (int)lb.num("round", "ctrl.time", 0, 30) : 30); } // tempos do fight.def
+    int roundKind() const { return need() > 1 && wins[0] == need() - 1 && wins[1] == need() - 1 ? 0 : roundNo; } // 0 = round final
+    void roundSound(const std::string& key) { if (!lb.ok) return; std::string v = lb.str("round", key); size_t c = v.find(','); if (c != std::string::npos) announce(atoi(v.c_str()), atoi(v.c_str() + c + 1)); }
     int mode = 0; // 0 normal, 1 treino, 2 watch (CPU x CPU)
     Player pl[2]; World w; Stage st; std::string log; double camX = 0, camY = 0; int koTimer = 0; int roundNo = 1; int wins[2] = {0, 0};
     bool winPose = false, introDone = false; int frame = 0; int timer = 99 * 60, introT = 0; bool timeUp = false, matchOver = false; int winner = -1; int lastRoundWinner = -1; int needWins = 0; int need() const { return needWins > 0 ? needWins : gOpts().rounds; }
@@ -94,8 +95,12 @@ struct Game {
         for (int i = 0; i < 2; i++) { int pn = i ? pal2 : pal1; if (pn <= 0) continue; if (pl[i].sff.loadInternal(pn, pn) || !pl[i].sff.v1) continue; /* SFF v2: o .act nao vale, como no Ikemen */ for (auto& pf : pl[i].cd.palFiles) if (pf.first == pn) { if (!pl[i].sff.loadAct(pl[i].cd.dir + pf.second, pn)) pl[i].sff.loadAct(pl[i].cd.dir + lower(pf.second), pn); } }
         for (int i = 0; i < 2; i++) { std::string sp = pl[i].cd.dir + pl[i].cd.sndFile; if (!sndb[i].open(sp)) sndb[i].open(pl[i].cd.dir + lower(pl[i].cd.sndFile)); }
         if (!commonSndPath().empty() && common.path != commonSndPath()) common.open(commonSndPath());
-        if (announcer.path != dataDir() + "fight.snd") announcer.open(dataDir() + "fight.snd"); // voz do narrador (fight.def)
+        if (!(lb.ok) && announcer.path != dataDir() + "fight.snd") announcer.open(dataDir() + "fight.snd"); // voz do narrador (fight.def)
         if (!dataDir().empty()) { std::string t; if (readFile(dataDir() + "fightfx.air", t)) fxAir = parseAir(t); fxSff.open(dataDir() + "fightfx.sff"); w.fxAir = &fxAir; }
+        // a barra do pacote traz a propria voz do narrador, common.snd e fightfx
+        if (!dataDir().empty() && lb.load(dataDir())) { std::string as = lb.file("snd", "fight.snd"), cs = lb.file("common.snd", "common.snd");
+            if (announcer.path != as) announcer.open(as); if (common.path != cs) { SndBank probe; if (probe.open(cs)) common.open(cs); }
+            std::string fa = lb.file("fightfx.air", "fightfx.air"), t; if (readFile(fa, t)) { fxAir = parseAir(t); fxSff.open(lb.file("fightfx.sff", "fightfx.sff")); w.fxAir = &fxAir; } }
         if (!loadStage(stagedef, st, &err)) return false;
         pl[1].ai = true; w.stageL = st.leftBound; w.stageR = st.rightBound; startRound(); return true;
     }
@@ -103,8 +108,10 @@ struct Game {
         for (int i = 0; i < 2; i++) {
             Char& c = pl[i].c; for (auto& cc : w.ch) (void)cc;
         }
+        int keep[2] = {pl[0].c.power, pl[1].c.power}; bool newMatch = roundNo <= 1 && wins[0] + wins[1] == 0; lastLv[0] = lastLv[1] = 0; if (!newMatch) for (int i = 0; i < 2; i++) lastLv[i] = keep[i] / 1000; if (newMatch) { icons[0].clear(); icons[1].clear(); }
+        lb.reset(); postT = 0; cmbHits[0] = cmbHits[1] = 0; cmbAge[0] = cmbAge[1] = 1000;
         w.ch.clear(); w.pool.clear(); w.explods.clear(); w.sounds.clear(); w.resetFx();
-        for (int i = 0; i < 2; i++) { pl[i].c = Char(); initChar(pl[i].c, pl[i].cd, w, i, i ? st.p2x : st.p1x, i ? -1 : 1); }
+        for (int i = 0; i < 2; i++) { pl[i].c = Char(); initChar(pl[i].c, pl[i].cd, w, i, i ? st.p2x : st.p1x, i ? -1 : 1); if (!newMatch) pl[i].c.power = std::min(pl[i].c.powermax, keep[i]); /* o poder passa de um round para o outro, como no MUGEN */ }
         camX = 0; camY = 0; w.scrL = -160; w.scrR = 160; koTimer = 0; timer = (gOpts().secs > 0 ? gOpts().secs : 99) * 60; introT = 0; timeUp = false; winPose = false; introDone = false; annT = 0;
         for (int i = 0; i < 2; i++) if (mode == 0 || mode == 2) if (pl[i].cd.states.count(190)) pl[i].c.enter(190);
     }
@@ -139,7 +146,8 @@ struct Game {
     void startMusic() { if (!mixer) return; mixer->stopMusic(); if (st.bgm.empty()) return; std::string p = st.bgm; for (auto& ch : p) if (ch == '\\') ch = '/'; mixer->playMusic(musicRoot() + p); }
     void announce(int g, int n) { if (!mixer) return; std::shared_ptr<Clip> c = announcer.get(g, n); if (c) mixer->play(c, 1.0f); }
     void dispatchSounds() {
-        for (auto& s : w.sounds) { if (!mixer) break; std::shared_ptr<Clip> c = s.common ? common.get(s.group, s.no) : (s.slot >= 0 && s.slot < 2 ? sndb[s.slot].get(s.group, s.no) : nullptr); if (c) mixer->play(c, s.vol, s.chan); }
+        for (auto& s : w.sounds) { if (!mixer) break; if (s.group == -1) { mixer->stop(s.chan); continue; }
+            if (s.group == -2) { std::string v = lb.str("powerbar", "level" + std::to_string(s.no) + ".snd"); size_t cm = v.find(','); if (cm != std::string::npos) announce(atoi(v.c_str()), atoi(v.c_str() + cm + 1)); continue; } /* som de nivel de poder */ std::shared_ptr<Clip> c = s.common ? common.get(s.group, s.no) : (s.slot >= 0 && s.slot < 2 ? sndb[s.slot].get(s.group, s.no) : nullptr); if (c) mixer->play(c, s.vol, s.chan); }
         w.sounds.clear();
     }
     void update(int m1, int m2 = -1) { updateCore(m1, m2); dispatchSounds(); }
@@ -148,10 +156,10 @@ struct Game {
         if (mode == 2) { pl[0].ai = true; aiThink(pl[0], pl[1]); } else pl[0].mask = m1;
         if (mode == 1) { pl[1].ai = false; pl[1].mask = 0; } else if (m2 >= 0 && mode != 2) { pl[1].ai = false; pl[1].mask = m2; } else { pl[1].ai = true; aiThink(pl[1], pl[0]); }
         bool inIntro = annT == 0 && (introT < 30 || (introT < 1800 && ((pl[0].c.asp | pl[1].c.asp) & 4)) || (introT < 300 && ((pl[0].c.stateno >= 190 && pl[0].c.stateno <= 199) || (pl[1].c.stateno >= 190 && pl[1].c.stateno <= 199))));
-        w.roundstate = inIntro || annT < 90 ? 1 : 2;
+        w.roundstate = inIntro || annT < ctrlAt() ? 1 : 2;
         if (inIntro) { introT++; for (int i = 0; i < 2; i++) { Char& c = pl[i].c; bool menuIntro = c.stateno >= 190 && c.stateno <= 199 && introT > 90 && (introT % 20) < 3; c.inRaw = pl[i].ai ? (menuIntro ? K_S : 0) : pl[i].mask; } /* a intro le os botoes (ex.: escolha de cor); a CPU confirma sozinha com s */ w.step(); return; }
-        if (annT < 90) { // tempos do fight.def: ROUND N (60), FIGHT, controle 30 depois
-            if (annT == 0) { if (roundNo <= 3) announce(0, roundNo); } else if (annT == 60) announce(1, 0);
+        if (annT < ctrlAt()) { // tempos do fight.def: ROUND N (60), FIGHT, controle 30 depois
+            if (annT == 0) { if (lb.ok) roundSound(roundKind() == 0 ? std::string("round.final.snd") : "round" + std::to_string(roundNo) + ".snd"); else if (roundNo <= 3) announce(0, roundNo); } else if (annT == fightAt()) { if (lb.ok) roundSound("fight.snd"); else announce(1, 0); }
             annT++; for (int i = 0; i < 2; i++) { Char& c = pl[i].c; if (c.stateno >= 190 && c.stateno <= 199) { c.changeState(0); c.changed = false; } c.ctrl = 0; c.inRaw = 0; } w.step(); return; }
         if (!introDone) for (int i = 0; i < 2; i++) pl[i].c.ctrl = 1;
         introDone = true;
@@ -159,20 +167,47 @@ struct Game {
         for (int i = 0; i < 2; i++) pl[i].c.inRaw = pl[i].mask;
         bool ko = pl[0].c.life <= 0 || pl[1].c.life <= 0;
         if (!ko && !timeUp && mode != 1 && w.pauseT == 0 && gOpts().secs > 0 && --timer <= 0) { timer = 0; timeUp = true; }
-        if (ko || timeUp) { koTimer++; if (koTimer == 1) { bool a = pl[0].c.life <= 0, b = pl[1].c.life <= 0; announce(2, a && b ? 1 : (ko ? 0 : 2)); for (int i = 0; i < 2; i++) if (pl[i].c.life <= 0) w.sounds.push_back({w.tick, i, 11, 0, false, 1.0f}); /* grito de K.O. do personagem (11,0) */ } if (koTimer == 70 && !winPose) { winPose = true; int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); if (rw >= 0 && pl[rw].cd.states.count(180)) { pl[rw].c.enter(180); pl[rw].c.ctrl = 0; } } if (timeUp && !ko) pl[0].c.inRaw = pl[1].c.inRaw = 0; if (ko) pl[0].c.inRaw = pl[1].c.inRaw = 0;
+        if (ko || timeUp) { koTimer++; if (koTimer == 1) { bool a = pl[0].c.life <= 0, b = pl[1].c.life <= 0; if (lb.ok) roundSound(ko ? (a && b ? "dko.snd" : "ko.snd") : "to.snd"); else announce(2, a && b ? 1 : (ko ? 0 : 2)); for (int i = 0; i < 2; i++) if (pl[i].c.life <= 0) w.sounds.push_back({w.tick, i, 11, 0, false, 1.0f}); /* grito de K.O. do personagem (11,0) */ } if (koTimer == 70 && !winPose) { winPose = true; int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); if (rw >= 0 && pl[rw].cd.states.count(180)) { pl[rw].c.enter(180); pl[rw].c.ctrl = 0; } } if (timeUp && !ko) pl[0].c.inRaw = pl[1].c.inRaw = 0; if (ko) pl[0].c.inRaw = pl[1].c.inRaw = 0;
             if (koTimer > 200) {
-                int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); lastRoundWinner = rw; if (rw >= 0) wins[rw]++;
+                int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); lastRoundWinner = rw; if (rw >= 0) { wins[rw]++; int kind = (timeUp && l0 > 0 && l1 > 0) ? 5 : pl[1 - rw].c.koType; if (pl[rw].c.life >= pl[rw].c.lifemax) kind |= 16; icons[rw].push_back(kind); }
                 if (wins[0] >= need() || wins[1] >= need()) { matchOver = true; winner = wins[0] >= need() ? 0 : 1; return; }
                 roundNo++; startRound(); return; } }
         w.step(); if (w.shakeT > 0) w.shakeT--;
+        postT++;
+        { LbState ls = lbState(); bool bh[2] = {pl[0].c.movetype == MT_H, pl[1].c.movetype == MT_H}; lb.tick(ls, bh);
+          for (int i = 0; i < 2; i++) { Char& d = pl[i].c; int a = 1 - i; if (d.comboAge == 0 && d.combo >= 2) { cmbHits[a] = d.combo; cmbAge[a] = 0; } else if (cmbAge[a] < 1000) cmbAge[a]++; d.comboAge = 1; if (d.movetype != MT_H) d.combo = 0; }
+          for (int i = 0; i < 2; i++) { int lv = pl[i].c.power / 1000; if (lv > lastLv[i] && mixer) w.sounds.push_back({w.tick, i, -2, lv, true, 1.0f}); lastLv[i] = lv; } }
         // camera
         double mid = (pl[0].c.x + pl[1].c.x) / 2; double lo = st.boundL, hi = st.boundR; camX = std::max(lo, std::min(hi, mid));
         { double top = std::min(0.0, std::min(pl[0].c.y, pl[1].c.y) + st.floorTension * st.yscale); double ty = std::max(st.boundHigh * st.yscale, top * st.vFollow); camY += (ty - camY) * 0.2; } w.scrL = camX - 160; w.scrR = camX + 160;
         // jogadores presos a tela
         double l = camX - 160 + st.screenL, r = camX + 160 - st.screenR; w.limL = l; w.limR = r;
-        for (int i = 0; i < 2; i++) { Char& c = pl[i].c; if (c.x < l) c.x = l; if (c.x > r) c.x = r; }
+        for (int i = 0; i < 2; i++) { Char& c = pl[i].c; if (!c.noBound) { if (c.x < l) c.x = l; if (c.x > r) c.x = r; } }
         if (w.pauseT > 0) return;
         for (auto& b : st.bgs) { b.offx += b.velx; b.offy += b.vely; if (b.anim) { auto it = st.air.find(b.action); if (it != st.air.end() && !it->second.f.empty()) { const Anim& a = it->second; b.animT++; if (a.f[b.animFrame].time > 0 && b.animT >= a.f[b.animFrame].time) { b.animT = 0; b.animFrame++; if (b.animFrame >= (int)a.f.size()) b.animFrame = std::min(a.loopstart, (int)a.f.size() - 1); } } } }
+    }
+
+    LbState lbState() {
+        LbState s; for (int i = 0; i < 2; i++) { Char& c = pl[i].c; s.life[i] = c.life; s.lifemax[i] = c.lifemax; s.power[i] = c.power; s.powermax[i] = c.powermax; s.name[i] = pl[i].cd.displayName.empty() ? pl[i].cd.name : pl[i].cd.displayName; s.face[i] = &pl[i].sff; s.lcw[i] = pl[i].cd.lcw; } return s;
+    }
+    // decodifica as animacoes de tela cheia antes de precisar delas
+    void warmLifebar(Gfx& g) {
+        if (!warmed) { warmed = true; lb.prewarm(g, "fight.anim"); lb.prewarm(g, "ko.anim"); }
+        if (warmRound != roundNo) { warmRound = roundNo; lb.prewarm(g, roundKind() == 0 ? std::string("round.final.anim") : "round" + std::to_string(roundNo) + ".anim"); }
+    }
+    void drawLifebar(Gfx& g) {
+        warmLifebar(g); lb.draw(g, lbState()); lb.drawTime(g, gOpts().secs > 0 ? (timer + 59) / 60 : -1);
+        for (int i = 0; i < 2; i++) { lb.drawWins(g, i, icons[i]); lb.drawCombo(g, i, cmbHits[i], cmbAge[i]); }
+        bool ko = pl[0].c.life <= 0 || pl[1].c.life <= 0; int fa = fightAt(), fightT = introDone ? ctrlAt() - fa + postT : annT - fa;
+        int fl = lb.has("round", "fight.anim") ? lb.animLen((int)lb.num("round", "fight.anim")) : 40;
+        if (!introDone && annT >= 1 && annT <= fa) lb.announceRound(g, "round", annT - 1, std::to_string(roundNo), roundKind());
+        else if (!ko && !timeUp && fightT >= 0 && fightT < fl && (introDone || annT > fa)) lb.announceRound(g, "fight", fightT);
+        if (ko || timeUp) {
+            int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1);
+            if (koTimer < 100) lb.announceRound(g, ko ? (l0 <= 0 && l1 <= 0 ? "dko" : "ko") : "to", std::max(0, koTimer - 1));
+            else if (rw >= 0) lb.announceRound(g, "win", koTimer - 100, pl[rw].cd.displayName.empty() ? pl[rw].cd.name : pl[rw].cd.displayName);
+            else lb.announceRound(g, "draw", koTimer - 100);
+        }
     }
 
     // ---------- desenho
@@ -211,7 +246,8 @@ struct Game {
             }
         }
         g.fxReset(); if (w.envT != 0 && !w.envUnder) envRect();
-        // HUD: barras de vida, nomes, tempo, vitorias
+        // HUD: a barra do proprio pacote (fight.def); sem ela, uma barra simples
+        if (lb.ok) drawLifebar(g); else
         { double W = g.width(); double bw = W * 0.40;
           for (int i = 0; i < 2; i++) { Char& c = pl[i].c; double x0 = i == 0 ? W * 0.04 : W * 0.96 - bw; double fr = std::max(0.0, std::min(1.0, c.life / (double)c.lifemax));
             g.rect(x0 - 4, 16, bw + 8, 30, 0, 0, 0, 0.75f); g.rect(x0, 20, bw, 22, 0.35f, 0.04f, 0.04f, 1);
@@ -253,11 +289,13 @@ struct Game {
             for (int q = 0; q < 3; q++) { g.fxMul[q] = 0; g.fxAdd[q] = 0; }
             g.sprite(pl[i].sff, k, cx + (c.x - cam + f.x * c.facing) * S, groundY - (c.y + f.y) * ys * S, sc * c.drawSX, -sc * c.drawSY * ys, (c.facing < 0) != (f.flipH != 0), 0, std::min(1.0, st.shadowI / 255.0) * 0.7); g.fxReset();
         }
-        // p2 atras de p1; helpers depois
-        drawChar(pl[1].c, pl[1].sff); drawChar(pl[0].c, pl[0].sff);
-        for (Char* c : w.ch) if (c->isHelper && !c->dead && (c->born || c->isProj) && fabs(c->x) < 5000) drawChar(*c, pl[c->slot].sff);
-        std::vector<Explod*> eord; for (auto& e0 : w.explods) eord.push_back(&e0); std::stable_sort(eord.begin(), eord.end(), [](Explod* a, Explod* b) { return a->ontop != b->ontop ? !a->ontop : a->prio < b->prio; });
-        for (Explod* ep : eord) { Explod& e = *ep;
+        // ordem por sprpriority (personagens, helpers e explods juntos), como no MUGEN; ontop por cima de tudo
+        struct It { int top, prio, seq; Char* c; Sff* sff; Explod* e; }; std::vector<It> ord; int seq = 0;
+        ord.push_back({0, pl[1].c.sprPri, seq++, &pl[1].c, &pl[1].sff, nullptr}); ord.push_back({0, pl[0].c.sprPri, seq++, &pl[0].c, &pl[0].sff, nullptr});
+        for (Char* c : w.ch) if (c->isHelper && !c->dead && (c->born || c->isProj) && fabs(c->x) < 5000) ord.push_back({0, c->sprPri, seq++, c, &pl[c->slot].sff, nullptr});
+        for (auto& e0 : w.explods) ord.push_back({e0.ontop ? 1 : 0, e0.prio, seq++, nullptr, nullptr, &e0});
+        std::stable_sort(ord.begin(), ord.end(), [](const It& a, const It& b) { return a.top != b.top ? a.top < b.top : (a.prio != b.prio ? a.prio < b.prio : a.seq < b.seq); });
+        for (It& it0 : ord) { if (it0.c) { drawChar(*it0.c, *it0.sff); continue; } Explod& e = *it0.e;
             if (e.dead) continue; Sff& sff = e.fx ? fxSff : pl[e.owner->slot].sff; const AirMap& am = e.fx ? fxAir : e.owner->cd->air; auto it = am.find(e.anim); if (it == am.end() || it->second.f.empty()) continue;
             const AFrame& f = it->second.f[std::min<int>(e.frame, it->second.f.size() - 1)]; int k = sff.find(f.g, f.n); if (k < 0) continue;
             if (e.rpG >= 0 && !e.fx) { int pi = sff.palByKey(e.rpG, e.rpI); if (pi >= 0) k |= (pi + 1) << 20; }

@@ -190,7 +190,7 @@ inline void loadStates(const std::string& text, StateMap& st, int& uidCounter, P
 // ---------------------------------------------------------------- Def + constantes
 struct CharData {
     std::string dir, name = "?";
-    std::string sffFile, airFile, sndFile, displayName; std::vector<std::pair<int,std::string>> palFiles; std::vector<int> palDefaults;
+    std::string sffFile, airFile, sndFile, displayName; int lcw = 320; /* localcoord do personagem */ std::vector<std::pair<int,std::string>> palFiles; std::vector<int> palDefaults;
     AirMap air; std::vector<Cmd> cmds; StateMap states;
     std::unordered_map<std::string, Val> consts;
     std::vector<std::pair<std::string, std::string>> commonRemap;
@@ -240,7 +240,7 @@ inline bool loadChar(const std::string& defPath, CharData& cd, std::string* err 
     auto secs = parseIni(txt); std::vector<std::string> stFiles; std::string stcommon, cmdf, cnsf;
     auto unq = [](std::string v) { v = trim(v); if (v.size() >= 2 && v[0] == '"') v = v.substr(1, v.size() - 2); return v; };
     for (auto& s : secs) {
-        if (s.name == "info") for (auto& kv : s.kv) { if (kv.first == "name") cd.name = unq(kv.second); else if (kv.first == "displayname") cd.displayName = unq(kv.second);
+        if (s.name == "info") for (auto& kv : s.kv) { if (kv.first == "name") cd.name = unq(kv.second); else if (kv.first == "displayname") cd.displayName = unq(kv.second); else if (kv.first == "localcoord") cd.lcw = std::max(1, atoi(kv.second.c_str()));
             else if (kv.first == "pal.defaults") { std::stringstream ps2(kv.second); std::string q; while (std::getline(ps2, q, ',')) cd.palDefaults.push_back(atoi(q.c_str())); } }
         if (s.name == "files") for (auto& kv : s.kv) {
             std::string v = unq(kv.second);

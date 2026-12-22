@@ -18,9 +18,20 @@ struct Gfx {
     virtual void flush() {} // descarta texturas em cache (ao trocar de personagens)
     virtual int width() = 0; virtual int height() = 0;
     // efeitos para o proximo sprite: rotacao (rad, anti-horario) em torno do eixo; multiplicador/soma de cor (palfx)
+    double clipL = -1e9, clipR = 1e9, clipT = -1e9, clipB = 1e9; // recorte do sprite (barras de vida/poder, janela do retrato)
+    virtual void prewarm(Sff&, int) {} // decodifica antes (animacoes grandes de round/KO)
     double rot = 0; float fxMul[3] = {1, 1, 1}, fxAdd[3] = {0, 0, 0};
     void fxReset() { rot = 0; for (int i = 0; i < 3; i++) { fxMul[i] = 1; fxAdd[i] = 0; } }
 };
+
+// "trans" de um quadro do .air (A, AS..D.., S)
+static inline void airTrans(const std::string& t0, int& tr, double& al) {
+    tr = 0; al = 1.0; std::string t; for (char ch : t0) t += (char)tolower((unsigned char)ch); if (t.empty()) return;
+    if (t[0] == 's') { tr = 2; return; }
+    if (t[0] != 'a') return;
+    if (t.size() >= 2 && t[1] == 's') { int sv = 256, dv = 256; sscanf(t.c_str() + 2, "%d", &sv); size_t p = t.find('d'); if (p != std::string::npos) sscanf(t.c_str() + p + 1, "%d", &dv); al = std::min(1.0, sv / 256.0); tr = dv >= 256 ? 1 : (dv > 0 ? 1000 + dv : 0); return; /* ASxDy: soma e escurece o fundo */ }
+    tr = 1; if (t.size() >= 2 && t[1] == '1') al = 0.5;
+}
 
 namespace Text {
     inline std::vector<uint32_t>& atlas() {

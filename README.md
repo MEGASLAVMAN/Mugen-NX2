@@ -96,7 +96,7 @@ The stage `.def` sets the background layers and the music.
   chars/      one folder per character
   stages/     stage .def and .sff files
   sound/      stage music (.mp3)
-  data/       fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
+  data/       Lifebar/ (lifebar used by system.def), fight.def, fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
 ```
 
 ## Adding characters
@@ -125,7 +125,7 @@ The path is relative to `/switch/Mugen-NX2/`.
 
 **Menu music:** replace `data/menu.mp3`, keeping the same name.
 
-**Announcer and sounds:** the round announcer comes from `data/fight.snd` (Round 1–3, Fight, K.O.), hit sounds from `data/common.snd`, and voices from each character's own `.snd`, as in MUGEN.
+**Lifebar, announcer and sounds:** the lifebar is read from the pack (`data/Lifebar/fight.def`, or `data/fight.def`): life and damage bars, power gauge, portraits, names, timer, combo counter, win icons, round/KO animations, intro timings and announcer voice. Hit sounds come from its `common.snd` and voices from each character's own `.snd`, as in MUGEN.
 
 MP3 only. Tracks loop automatically.
 
@@ -137,10 +137,10 @@ This is a custom engine and still incomplete. What is missing:
 - Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
 - MP3 music only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
-- The screenpack's lifebar and select screen are not used; the game has its own.
+- The screenpack's select screen is not used; the game has its own. Guard and stun gauges of the lifebar are not drawn.
 
 **Effects and moves**
-- Ignored controllers: `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `GameMakeAnim`, `MakeDust`, `StopSnd` and `ForceFeedback`.
+- Ignored controllers: `Zoom`, `Offset`, `GameMakeAnim`, `MakeDust` and `ForceFeedback`. `ReversalDef` is not implemented yet.
 - Some effects may look different from the original MUGEN.
 
 **Modes and content**
