@@ -27,7 +27,9 @@ struct Sff {
     bool open(const std::string& p) {
         path = p; f = fopen(p.c_str(), "rb"); if (!f) return false;
         uint8_t h[64]; if (fread(h, 1, 64, f) != 64) return false;
-        if (memcmp(h, "ElecbyteSpr", 11) != 0 || h[15] != 2) return false;
+        if (memcmp(h, "ElecbyteSpr", 11) != 0) return false;
+        if (h[15] == 1) return openV1(u32(h + 20), u32(h + 24));
+        if (h[15] != 2) return false;
         uint32_t sofs = u32(h + 36), nspr = u32(h + 40), pofs = u32(h + 44), npal = u32(h + 48); lofs = u32(h + 52); tofs = u32(h + 60);
         std::vector<uint8_t> ph(16 * npal); fseek(f, pofs, SEEK_SET); if (npal && fread(ph.data(), 1, ph.size(), f) != ph.size()) return false;
         pals.resize(npal); palKey.assign(npal, std::make_pair(-1,-1));
@@ -49,6 +51,56 @@ struct Sff {
             keys.push_back({s.g, s.n, (int)k});
         }
         std::stable_sort(keys.begin(), keys.end(), [](const Key& a, const Key& b) { return a.g != b.g ? a.g < b.g : a.n < b.n; });
+        return true;
+    }
+    // SFF v1 (WinMUGEN): lista encadeada de sprites PCX; a paleta fica nos ultimos 768 bytes de cada um
+    static const uint8_t FMT_PCX = 100;
+    bool openV1(uint32_t nimg, uint32_t off) {
+        fseek(f, 0, SEEK_END); long flen = ftell(f); if (flen < 0 || nimg > 65535) return false;
+        int curPal = -1; std::vector<uint8_t> blob;
+        for (uint32_t k = 0; k < nimg; k++) {
+            uint8_t b[32]; if (off + 32 > (uint32_t)flen || fseek(f, off, SEEK_SET) != 0 || fread(b, 1, 32, f) != 32) break;
+            uint32_t next = u32(b), len = u32(b + 4), data = off + 32;
+            SprNode s = SprNode(); s.x = (int16_t)u16(b + 8); s.y = (int16_t)u16(b + 10); s.g = u16(b + 12); s.n = u16(b + 14); s.link = u16(b + 16); s.fmt = FMT_PCX; s.depth = 8;
+            bool same = b[18] != 0;
+            if (len) {
+                if (next > data && next <= (uint32_t)flen) len = next - data; // o campo de tamanho nem sempre e confiavel
+                if (len > (uint32_t)flen - data) len = (uint32_t)flen - data;
+                blob.resize(len); if (len < 128 || fread(blob.data(), 1, len, f) != len) len = 0;
+            }
+            if (len) {
+                s.ofs = data; s.size = len; s.link = (uint16_t)k;
+                int w = u16(&blob[8]) - u16(&blob[4]) + 1, h = u16(&blob[10]) - u16(&blob[6]) + 1;
+                if (w > 0 && h > 0 && w <= 8192 && h <= 8192) { s.w = (uint16_t)w; s.h = (uint16_t)h; }
+                bool own = len >= 128 + 768 && (!same || curPal < 0);
+                if (own) {
+                    const uint8_t* q = &blob[len - 768]; std::vector<uint32_t> pal(256);
+                    for (int c = 0; c < 256; c++) pal[c] = 0xFF000000u | (q[c * 3 + 2] << 16) | (q[c * 3 + 1] << 8) | q[c * 3];
+                    pal[0] &= 0x00FFFFFFu;
+                    int found = -1; for (size_t i = 0; i < pals.size(); i++) if (pals[i] == pal) { found = (int)i; break; } // paletas iguais contam como uma (o .act vale para todas)
+                    if (found < 0) { found = (int)pals.size(); pals.push_back(pal); palKey.push_back(std::make_pair(-1, -1)); }
+                    curPal = found; s.size = len - 768; if (blob[len - 769] == 0x0C) s.size--;
+                }
+                s.pal = (uint16_t)(curPal < 0 ? 0 : curPal);
+            }
+            spr.push_back(s); keys.push_back({s.g, s.n, (int)k});
+            if (next <= off) break;
+            off = next;
+        }
+        for (size_t k = 0; k < spr.size(); k++) if (spr[k].size == 0) { const SprNode& t = spr[source((int)k)]; spr[k].w = t.w; spr[k].h = t.h; spr[k].pal = t.pal; }
+        std::stable_sort(keys.begin(), keys.end(), [](const Key& a, const Key& b) { return a.g != b.g ? a.g < b.g : a.n < b.n; });
+        return !spr.empty();
+    }
+    // PCX de 8 bits com RLE -> indices (w*h)
+    bool pcx(const SprNode& s, std::vector<uint8_t>& idx) {
+        std::vector<uint8_t> d(s.size); if (s.size < 128 || fseek(f, s.ofs, SEEK_SET) != 0 || fread(d.data(), 1, d.size(), f) != d.size()) return false;
+        int bpl = u16(&d[66]); if (d[3] != 8 || d[65] != 1 || bpl < s.w || bpl > 8200) return false;
+        std::vector<uint8_t> raw((size_t)bpl * s.h, 0); size_t i = 128, j = 0;
+        while (j < raw.size() && i < d.size()) {
+            int c = d[i++], run = 1; if (d[2] == 1 && (c & 0xC0) == 0xC0) { run = c & 0x3F; if (i >= d.size()) break; c = d[i++]; }
+            while (run-- > 0 && j < raw.size()) raw[j++] = (uint8_t)c;
+        }
+        idx.resize((size_t)s.w * s.h); for (int y = 0; y < s.h; y++) memcpy(&idx[(size_t)y * s.w], &raw[(size_t)y * bpl], s.w);
         return true;
     }
     int find(int g, int n) const {
@@ -137,7 +189,8 @@ struct Sff {
         if (k >= (1 << 20)) { palOverride = (k >> 20) - 1; k &= 0xFFFFF; }
         const SprNode& own = spr[k]; int sk = source(k); const SprNode& s = spr[sk]; w = s.w; h = s.h; if (!w || !h || !s.size) return false;
         size_t n = (size_t)w * h; std::vector<uint8_t> idx; bool isIdx = true;
-        if (s.fmt == 0) { idx.resize(n); fseek(f, s.ofs, SEEK_SET); if (s.depth != 8 || fread(idx.data(), 1, n, f) != n) return false; }
+        if (s.fmt == FMT_PCX) { if (!pcx(s, idx)) return false; }
+        else if (s.fmt == 0) { idx.resize(n); fseek(f, s.ofs, SEEK_SET); if (s.depth != 8 || fread(idx.data(), 1, n, f) != n) return false; }
         else if (s.fmt >= 2 && s.fmt <= 4) {
             if (s.size < 5) return false; std::vector<uint8_t> d(s.size - 4); fseek(f, s.ofs + 4, SEEK_SET); if (fread(d.data(), 1, d.size(), f) != d.size()) return false;
             idx.assign(n, 0); if (s.fmt == 2) rle8(d.data(), d.size(), idx.data(), n); else if (s.fmt == 3) rle5(d.data(), d.size(), idx.data(), n); else lz5(d.data(), d.size(), idx.data(), n);

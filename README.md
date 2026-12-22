@@ -128,7 +128,7 @@ MP3 only. Tracks loop automatically.
 This is a custom engine and still incomplete. What is missing:
 
 **Files**
-- **SFF v2** sprites only (MUGEN 1.0/1.1). Older SFF v1 characters and stages do not load.
+- Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
 - MP3 music only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
 - The screenpack's lifebar and select screen are not used; the game has its own.
@@ -146,7 +146,8 @@ This is a custom engine and still incomplete. What is missing:
 
 ## Troubleshooting
 
-- **A character is missing:** check that its folder has a `.def` and that its sprites are SFF v2. `log.txt`, in the game folder, lists skipped characters.
+- **A character is missing:** check that its folder has a `.def` and a valid `.sff`. `log.txt`, in the game folder, lists skipped characters.
+- **An old character does not react to hits or stays still:** add MUGEN's `common1.cns` to the `data/` folder.
 - **A stage does not load:** the `.sff` must be v2 and located where the `.def` points.
 - **No music:** the file must be `.mp3`.
 

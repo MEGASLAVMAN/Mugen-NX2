@@ -126,7 +126,7 @@ Somente MP3. As faixas repetem sozinhas.
 É um motor próprio e ainda incompleto. O que falta:
 
 **Arquivos**
-- Sprites somente em **SFF v2** (MUGEN 1.0/1.1). Personagens e cenários antigos em SFF v1 não carregam.
+- Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
 - Música somente em MP3.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
 - A barra de vida e a tela de seleção do screenpack não são usadas; o jogo tem as suas.
@@ -155,6 +155,7 @@ Precisa do devkitPro e da libounce. Depois: `./build.sh`.
 
 ## Problemas comuns
 
-- **Personagem não aparece:** confira se há um `.def` dentro da pasta dele e se o sprite é SFF v2. O `log.txt`, na pasta do jogo, registra os personagens que foram pulados.
+- **Personagem não aparece:** confira se há um `.def` e um `.sff` válido dentro da pasta dele. O `log.txt`, na pasta do jogo, registra os personagens que foram pulados.
+- **Personagem antigo não reage a golpes ou fica parado:** coloque o `common1.cns` do MUGEN na pasta `data/`.
 - **Cenário não carrega:** o `.sff` precisa ser v2 e estar no caminho indicado pelo `.def`.
 - **Sem música:** o arquivo precisa ser `.mp3`.

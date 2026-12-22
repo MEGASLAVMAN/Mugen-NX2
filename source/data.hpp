@@ -254,7 +254,9 @@ inline bool loadChar(const std::string& defPath, CharData& cd, std::string* err 
     if (!cmdf.empty() && rd(cmdf, t)) { loadCommands(t, cd.cmds); }
     if (!cnsf.empty() && rd(cnsf, t)) { addConsts(cd, t); }
     // ordem: stcommon, st*, cns, cmd(estados -1)
-    if (!stcommon.empty() && rd(stcommon, t)) loadStates(t, cd.states, cd.uidCount, ps);
+    // personagens antigos (WinMUGEN) usam o common1.cns do jogo: procura em data/ se nao houver na pasta do personagem
+    size_t ch = lower(cd.dir).rfind("chars/");
+    if (!stcommon.empty() && (rd(stcommon, t) || (ch != std::string::npos && (readFile(cd.dir.substr(0, ch) + "data/" + stcommon, t) || readFile(cd.dir.substr(0, ch) + "data/" + lower(stcommon), t))))) loadStates(t, cd.states, cd.uidCount, ps);
     for (auto& f : stFiles) if (rd(f, t)) loadStates(t, cd.states, cd.uidCount, ps);
     if (!cnsf.empty() && rd(cnsf, t)) loadStates(t, cd.states, cd.uidCount, ps);
     if (!cmdf.empty() && rd(cmdf, t)) loadStates(t, cd.states, cd.uidCount, ps);
