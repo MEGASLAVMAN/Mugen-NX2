@@ -61,6 +61,29 @@ If you copy files over FTP, close the FTP server before launching the game.
 
 Special moves follow each character's `.cmd` file. Hold back to guard.
 
+## How it works
+
+**1. Startup.** The game reads the `chars/` and `stages/` folders, takes each character's name from its `.def` and its portrait from the sprite file, and loads your saved options. That is why new content shows up without editing any list.
+
+**2. Loading a fight.** It reads the files each character's `.def` points to:
+
+| File | What it holds |
+|---|---|
+| `.def` | Name and list of the other files |
+| `.sff` | Sprites and palettes |
+| `.air` | Animations and hitboxes |
+| `.cmd` | Button commands for moves |
+| `.cns` / `.st` | States: how each move behaves |
+| `.snd` | Sounds and voices |
+
+The stage `.def` sets the background layers and the music.
+
+**3. The fight.** Runs one game tick per screen refresh. A short intro (at most about 5 seconds) is followed by control of the fighters. The CPU opponent follows the difficulty set in Options.
+
+**4. Picture and sound.** Drawing uses OpenGL ES 3. Sound effects and MP3 music are mixed on a separate thread.
+
+**The code** (`source/`): `data.hpp` reads the files, `expr.hpp` evaluates MUGEN triggers, `fight.hpp` runs the states, `game.hpp` handles rounds and the camera, `ui.hpp` the menus, `gfx_*.hpp` the drawing, `sff.hpp` the sprites, `snd.hpp` the audio and `main.cpp` the Switch side.
+
 ## SD card layout
 
 ```

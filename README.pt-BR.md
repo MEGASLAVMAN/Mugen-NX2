@@ -59,6 +59,29 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 
 Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás.
 
+## Como funciona
+
+**1. Ao abrir.** O jogo lê as pastas `chars/` e `stages/`, pega o nome de cada personagem no `.def` e o retrato no arquivo de sprites, e carrega as opções salvas. Por isso o conteúdo novo aparece sem editar lista nenhuma.
+
+**2. Ao carregar uma luta.** Ele lê os arquivos que o `.def` de cada personagem indica:
+
+| Arquivo | O que tem |
+|---|---|
+| `.def` | Nome e lista dos outros arquivos |
+| `.sff` | Sprites e paletas |
+| `.air` | Animações e áreas de colisão |
+| `.cmd` | Comandos de botões dos golpes |
+| `.cns` / `.st` | Estados: como cada golpe se comporta |
+| `.snd` | Sons e vozes |
+
+O `.def` do cenário define as camadas do fundo e a música.
+
+**3. A luta.** O jogo avança um passo a cada atualização da tela. Há uma intro curta (no máximo uns 5 segundos) e depois você assume o controle. A CPU segue a dificuldade escolhida em Opções.
+
+**4. Imagem e som.** O desenho usa OpenGL ES 3. Os efeitos sonoros e a música MP3 são misturados em uma thread separada.
+
+**O código** (`source/`): `data.hpp` lê os arquivos, `expr.hpp` calcula os triggers do MUGEN, `fight.hpp` executa os estados, `game.hpp` cuida dos rounds e da câmera, `ui.hpp` dos menus, `gfx_*.hpp` do desenho, `sff.hpp` dos sprites, `snd.hpp` do áudio e `main.cpp` da parte do Switch.
+
 ## Estrutura no cartão SD
 
 ```
