@@ -84,7 +84,7 @@ struct Game {
     bool winPose = false, introDone = false; int skipPrev = -1; int frame = 0; int timer = 99 * 60, introT = 0; bool timeUp = false, matchOver = false; int winner = -1; int lastRoundWinner = -1; int needWins = 0; int need() const { return needWins > 0 ? needWins : gOpts().rounds; }
 
     static void initChar(Char& c, CharData& cd, World& w, int slot, double x, int facing) {
-        c.W = &w; c.cd = &cd; c.slot = slot; c.id = slot; c.x = x; c.y = 0; c.facing = facing; c.name = cd.name;
+        c.W = &w; c.cd = &cd; c.slot = slot; c.id = 56 + slot; /* PlayerID do MUGEN: P1 = 56, P2 = 57 */ c.x = x; c.y = 0; c.facing = facing; c.name = cd.name;
         c.life = c.lifemax = std::max(1, (int)c.constD("data.life", 1000) * gOpts().lifePct / 100); c.powermax = (int)c.constD("data.power", 3000);
         for (auto& f : c.hist) { f.mask = 0; f.facing = facing; }
         c.enter(0); c.ctrl = 1; w.ch.push_back(&c);

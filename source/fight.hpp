@@ -341,7 +341,7 @@ inline Val Char::trig(const Node* n, int id) {
     case T_CONSTP: { if (n->a.empty()) return Val::Int(0); double v = A(0).d(); return Val::Flt(lower(n->s) == "const720p" ? v / 4.0 : lower(n->s) == "const480p" ? v / 2.0 : v); } // personagens em 320x240
     case T_GAMEW: return Val::Int(320);
     case T_GAMEH: return Val::Int(240);
-    case T_PIDEXIST: { int want = n->a.size() ? A(0).n() : -1; for (Char* c : W->ch) if (!c->dead && (c->isHelper ? c->helperId : c->id) == want) return Val::Int(1); return Val::Int(0); }
+    case T_PIDEXIST: { int want = n->a.size() ? A(0).n() : -1; for (Char* c : W->ch) if (!c->dead && c->id == want) return Val::Int(1); return Val::Int(0); }
     case T_BACKBODY: { double d = (facing > 0 ? x - W->scrL : W->scrR - x) - constD("size.ground.back", 15); if (facing > 0 ? x <= W->limL + 1 : x >= W->limR - 1) d = std::min(d, 0.0); return Val::Flt(d); } // encostado na tela = 0
     case T_FRONTBODY: { double d = (facing > 0 ? W->scrR - x : x - W->scrL) - frontW(); if (facing > 0 ? x >= W->limR - 1 : x <= W->limL + 1) d = std::min(d, 0.0); return Val::Flt(d); }
     case T_CANRECOVER: return boolV(gh.fallRecover != 0);
@@ -376,7 +376,7 @@ inline Val Char::trig(const Node* n, int id) {
     case T_BACKEDGEDIST: return Val::Flt(facing > 0 ? x - W->scrL : W->scrR - x);
     case T_FRONTEDGEDIST: return Val::Flt(facing > 0 ? W->scrR - x : x - W->scrL);
     case T_NAME: return Val::Str(lower(cd->name));
-    case T_ID: return Val::Int(isHelper ? helperId : id);
+    case T_ID: return Val::Int(id); // ID = PlayerID (o numero do helper e o ishelper(n))
     case T_ISHELPER: return Val::Int(isHelper ? 1 : 0);
     case T_HITCOUNT: return Val::Int(hitCount);
     case T_UNIQHITCOUNT: return Val::Int(uniqHit);
@@ -405,6 +405,7 @@ inline Char* Char::redirTarget(const Node* n) {
         else if (r == "root") t = root ? root : this;
         else if (r == "parent") t = parent ? parent : this;
         else if (r == "p1") t = this;
+        else if (r == "playerid") { int want = n->a.size() > 1 ? ev(n->a[0].get()).n() : -1; for (Char* c : W->ch) if (!c->dead && c->id == want) { t = c; break; } }
         else if (r == "target") { if (!targets.empty()) t = targets[0]; }
         else if (r == "helper") { int hid = n->a.size() > 1 ? ev(n->a[0].get()).n() : -1; for (Char* c : W->ch) if (c->isHelper && !c->dead && c->parent == this && (hid < 0 || c->helperId == hid)) { t = c; break; } }
         return t;
@@ -970,7 +971,7 @@ inline Char* World::spawnHelper(Char* owner) {
     Char* r0 = owner->root ? owner->root : owner;
     int n = 0; for (Char* c : ch) if (c->isHelper && !c->isProj && !c->dead && c->root == r0) n++; if (n >= 56) return nullptr;
     pool.emplace_back(new Char()); Char* h = pool.back().get();
-    h->W = this; h->cd = owner->cd; h->slot = owner->slot; h->id = 100 + (int)pool.size(); h->name = owner->name + "_helper";
+    h->W = this; h->cd = owner->cd; h->slot = owner->slot; h->id = 58 + (int)pool.size(); // unico, como no MUGEN h->name = owner->name + "_helper";
     h->isHelper = true; h->parent = owner; h->root = r0; h->life = h->lifemax = 1000; h->facing = owner->facing;
     for (auto& f : h->hist) { f.mask = 0; f.facing = owner->facing; }
     ch.push_back(h); return h;
@@ -991,7 +992,7 @@ inline void World::step() {
     // pause/superpause: so quem pediu (e seus helpers) se move, e apenas durante o movetime
     bool paused = pauseT > 0; Char* mover = paused && pauseMove > 0 ? pauser : nullptr;
     if (paused) { pauseT--; if (pauseMove > 0) pauseMove--; }
-    { std::vector<Char*> snap = ch; for (Char* c : snap) { if (!paused || (mover && (c == mover || c->root == mover))) c->tick(); else if (!c->isHelper) c->updateCommands(); } }
+    { for (size_t ci = 0; ci < ch.size() && ci < 400; ci++) { Char* c = ch[ci]; /* helper criado agora roda no mesmo quadro, como no MUGEN */ if (!paused || (mover && (c == mover || c->root == mover))) c->tick(); else if (!c->isHelper) c->updateCommands(); } }
     if (!paused || mover) resolveHits();
     if (envT > 0) envT--;
     if (bgT > 0) bgT--;
