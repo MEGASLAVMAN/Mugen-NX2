@@ -50,17 +50,17 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 | Direcional ou analógico esquerdo | Andar, pular, agachar |
 | B | a |
 | A | b |
-| ZR | c |
+| L | c |
 | Y | x |
 | X | y |
 | R | z |
-| L | x + y juntos (atalho) |
-| ZL | a + b juntos (atalho) |
+| ZR | x + y juntos (especial) |
+| ZL | a + b juntos (especial) |
 | - | start (dentro da luta) |
 | + | Pausa |
 | Qualquer botão de ataque ou − na introdução | Pular a introdução dos personagens |
 
-Na tela, a fila de cima (Y, X, R) são os golpes x, y, z e a de baixo (B, A, ZR) são a, b, c, como num controle no MUGEN. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou ZR; com a barra cheia, Y solta a Explosão.
+Os ataques ficam em Y, X (x, y) e B, A (a, b), com z no R e c no L; ZR e ZL soltam os especiais de dois botões. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou L; com a barra cheia, Y solta a Explosão.
 
 Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás. O analógico esquerdo tem oito direções iguais, o que facilita a meia-lua.
 
@@ -150,7 +150,7 @@ Somente MP3. As faixas repetem sozinhas.
 **Modos e conteúdo**
 - Sem luta em equipe nem cooperativo.
 - Sem jogo online.
-- Sem histórias, aberturas e finais (storyboards).
+- Os storyboards tocam no Arcade (abertura/final do personagem, game over), mas nenhum personagem do pacote Isekai Battle tem os próprios. Só música em MP3.
 
 ## Compilar
 

@@ -26,13 +26,14 @@ static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
     down = 0; static unsigned prev[2] = {0, 0}; (void)prev;
     if (d & HidNpadButton_Left) down |= B_LEFT; if (d & HidNpadButton_Right) down |= B_RIGHT; if (d & HidNpadButton_Up) down |= B_UP; if (d & HidNpadButton_Down) down |= B_DOWN;
     if (d & HidNpadButton_A) down |= B_OK; if (d & HidNpadButton_B) down |= B_BACK; if (d & HidNpadButton_Plus) down |= B_START; if (d & HidNpadButton_L) down |= B_L; if (d & HidNpadButton_R) down |= B_R;
-    // luta no padrao MUGEN/Ikemen de controle: fila de cima x y z = Y X R; fila de baixo a b c = B A ZR; L = x+y e ZL = a+b; Minus = start do MUGEN
+    // luta no padrao MUGEN/Ikemen de controle: ataques nos botoes Y X (x y) e B A (a b); L = c, R = z; especiais ZR = x+y e ZL = a+b; Minus = start do MUGEN
     int m = held & (B_LEFT | B_RIGHT | B_UP | B_DOWN) ? 0 : 0; fight = 0;
     if (l) fight |= K_L; if (r) fight |= K_R; if (u) fight |= K_U; if (dn) fight |= K_D; (void)m;
-    if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & HidNpadButton_ZR) fight |= K_C;
+    if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & HidNpadButton_L) fight |= K_C;
     if (h & HidNpadButton_Y) fight |= K_X; if (h & HidNpadButton_X) fight |= K_Y; if (h & HidNpadButton_R) fight |= K_Z;
-    if (h & HidNpadButton_L) fight |= K_X | K_Y; // atalho: dois botoes de cima
-    if (h & HidNpadButton_ZL) fight |= K_A | K_B; // atalho: dois botoes de baixo if (h & HidNpadButton_Minus) fight |= K_S;
+    if (h & HidNpadButton_ZR) fight |= K_X | K_Y; // especial: x+y num botao so
+    if (h & HidNpadButton_ZL) fight |= K_A | K_B; // especial: a+b num botao so
+    if (h & HidNpadButton_Minus) fight |= K_S; // provocacao (s)
 }
 
 static Mixer g_mixer; static bool g_audioRun = true; static Thread g_athr; static bool g_audioOk = false;
@@ -41,7 +42,11 @@ static void audioThread(void*) {
     for (int i = 0; i < NB; i++) { memset(bufs[i], 0, sizeof(bufs[i])); ab[i].next = NULL; ab[i].buffer = bufs[i]; ab[i].buffer_size = 0x2000; ab[i].data_size = N * 4; ab[i].data_offset = 0; audoutAppendAudioOutBuffer(&ab[i]); }
     while (g_audioRun) {
         AudioOutBuffer* rel = NULL; u32 cnt = 0; if (R_FAILED(audoutWaitPlayFinish(&rel, &cnt, 100000000ULL)) || !rel) continue;
-        g_mixer.mix((int16_t*)rel->buffer, N); rel->data_size = N * 4; audoutAppendAudioOutBuffer(rel);
+        // esvazia todos os buffers ja tocados; se sobrar algum para tras (apos um carregamento) o som passa a falhar
+        for (int k = 0; rel && k < NB; k++) {
+            g_mixer.mix((int16_t*)rel->buffer, N); rel->data_size = N * 4; audoutAppendAudioOutBuffer(rel);
+            rel = NULL; cnt = 0; if (R_FAILED(audoutGetReleasedAudioOutBuffer(&rel, &cnt)) || !cnt) break;
+        }
     }
 }
 int main(int argc, char** argv) {

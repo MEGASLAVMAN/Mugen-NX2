@@ -52,17 +52,17 @@ If you copy files over FTP, close the FTP server before launching the game.
 | D-pad or left stick | Walk, jump, crouch |
 | B | a |
 | A | b |
-| ZR | c |
+| L | c |
 | Y | x |
 | X | y |
 | R | z |
-| L | x + y together (shortcut) |
-| ZL | a + b together (shortcut) |
+| ZR | x + y together (special) |
+| ZL | a + b together (special) |
 | - | start (in-fight) |
 | + | Pause |
 | Any attack button or − during the intro | Skip the character intros |
 
-The top row (Y, X, R) is x, y, z and the bottom row (B, A, ZR) is a, b, c, as on a pad in MUGEN. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or ZR; with enough power, Y casts Explosion.
+Attacks are on Y, X (x, y) and B, A (a, b), with z on R and c on L; ZR and ZL trigger the two-button specials. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or L; with enough power, Y casts Explosion.
 
 Special moves follow each character's `.cmd` file. Hold back to guard. The left stick reads eight equal directions, which makes quarter-circle motions easier.
 
@@ -152,7 +152,7 @@ This is a custom engine and still incomplete. What is missing:
 **Modes and content**
 - No team or co-op fights.
 - No online play.
-- No story, intros or endings (storyboards).
+- Storyboards play in Arcade (character intro/ending, game over), but no character in the Isekai Battle pack ships its own. MP3 music only.
 
 ## Troubleshooting
 

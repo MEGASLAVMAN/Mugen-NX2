@@ -3,6 +3,7 @@
 #include <set>
 #include <cmath>
 #include "game.hpp"
+#include "storyboard.hpp"
 #include <dirent.h>
 #include <sys/stat.h>
 #include <memory>
@@ -22,7 +23,9 @@ struct RosterEntry { std::string def, dir, label; std::vector<uint32_t> px; int 
 struct StageEntry { std::string def, name; };
 
 struct App {
-    enum St { MENU, OPTIONS, SELECT, STAGE, LOADING, FIGHT, PAUSE, RESULT } st = MENU;
+    enum St { MENU, OPTIONS, SELECT, STAGE, LOADING, FIGHT, PAUSE, RESULT, STORY } st = MENU;
+    // storyboards: fila de telas; no fim segue para o menu ou para a primeira luta do arcade
+    std::unique_ptr<Story> story; std::vector<std::string> storyQueue; bool storyThenFight = false;
     enum Mode { ARCADE, VERSUS, TRAIN, WATCH, SURVIVAL } mode = ARCADE; int menuCur = 0, optCur = 0; std::vector<int> arc; int arcStep = 0; bool arcEnd = false; int menuMus = 0; // 0 nada, 1 menu, 2 selecao, 3 vitoria
     // menu do pacote: uma tela pronta por opcao (data/menu.sff)
     struct Screen { std::vector<uint32_t> px; int w = 0, h = 0; } menuImg[7]; bool hasMenuImg = false; int survWins = 0; double survLife = 1.0;
@@ -36,7 +39,7 @@ struct App {
 
     void init(const std::string& baseDir, FILE* log = nullptr) {
         Game::commonSndPath() = baseDir + "data/common.snd"; Game::musicRoot() = baseDir; Game::dataDir() = baseDir + "data/";
-        base = baseDir; lg = log; loadOpts(); loadMenuImg();
+        base = baseDir; lg = log; loadOpts(); loadMenuImg(); std::string logo = sysStory("files", "logo.storyboard"); { struct stat sb; if (stat((base + "data/nologo").c_str(), &sb) == 0) logo.clear(); } // arquivo data/nologo desliga o logo do pacote
         for (auto& d : listDir(base + "chars", true)) {
             if (d == "Kirito") continue; std::string dir = base + "chars/" + d + "/"; std::string def = dir + d + ".def";
             struct stat sb; if (stat(def.c_str(), &sb) != 0) { auto fs = listDir(dir, false); def.clear(); for (auto& f : fs) if (lower(f).size() > 4 && lower(f).substr(lower(f).size() - 4) == ".def") { def = dir + f; break; } }
@@ -55,6 +58,7 @@ struct App {
             StageEntry s; s.def = base + "stages/" + f; s.name = f.substr(0, f.size() - 4); std::string txt; if (readFile(s.def, txt)) { for (auto& sc : parseIni(txt)) if (sc.name == "info") for (auto& kv : sc.kv) if (kv.first == "name") { std::string v = trim(kv.second); if (v.size() > 1 && v[0] == '"') v = v.substr(1, v.size() - 2); if (!v.empty()) s.name = v; } }
             stages.push_back(s); }
         if (lg) fprintf(lg, "roster: %d personagens, %d cenarios\n", (int)roster.size(), (int)stages.size());
+        if (!roster.empty()) playStories({logo}, false);
     }
     void loadMenuImg() {
         hasMenuImg = false; Sff m; bool ok = gOpts().lang && m.open(base + "data/menu_en.sff"); if (!ok) ok = m.open(base + "data/menu.sff");
@@ -97,7 +101,7 @@ struct App {
         for (int i = 1; i <= 8; i++) { double u = s * 0.34 * i / 8.0, a = 0.7071;
             dot(tx + (-dx * a + dy * a) * u, ty + (-dy * a - dx * a) * u); dot(tx + (-dx * a - dy * a) * u, ty + (-dy * a + dx * a) * u); }
     }
-    static std::string btnNames(int m) { static const int bit[7] = {K_X, K_Y, K_Z, K_A, K_B, K_C, K_S}; static const char* nm[7] = {"Y", "X", "R", "B", "A", "ZR", "-"};
+    static std::string btnNames(int m) { static const int bit[7] = {K_X, K_Y, K_Z, K_A, K_B, K_C, K_S}; static const char* nm[7] = {"Y", "X", "R", "B", "A", "L", "-"};
         std::string r; for (int i = 0; i < 7; i++) if (m & bit[i]) r += (r.empty() ? "" : "+") + std::string(nm[i]); return r; }
     void drawPause(Gfx& g) {
         double W = g.width(), H = g.height(), u = H / 240.0, ox = W / 2 - 160 * u;
@@ -116,7 +120,7 @@ struct App {
                     if (e.btn) { std::string b = btnNames(e.btn); Text::draw(g, b, x, y, 26, 1, 0.85f, 0.2f, 1, 0); x += 18 + 17 * b.size(); }
                 } }
             if (moves.empty()) Text::draw(g, tr("Sem golpes na lista.", "Command list not found."), W / 2, H * 0.45, 28, 1, 1, 1, 1, 1);
-            Text::draw(g, "L = Y+X    ZL = B+A", W / 2, H * 0.83, 24, 0.6f, 0.8f, 1, 1, 1);
+            Text::draw(g, "ZR = Y+X    ZL = B+A", W / 2, H * 0.83, 24, 0.6f, 0.8f, 1, 1, 1);
             Text::draw(g, tr("Setas: virado para a direita.  B: voltar", "Arrows assume you face right.  B: back"), W / 2, H * 0.89, 22, 0.7f, 0.7f, 0.7f, 1, 1);
             return; }
         Text::draw(g, tr("PAUSA", "PAUSE"), W / 2, 40 * u, 16 * u, 1, 1, 1, 1, 1);
@@ -149,6 +153,24 @@ struct App {
         if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } game->startMusic(); applyOpts(); menuMus = 0; st = FIGHT; if (lg) fprintf(lg, "partida pronta\n");
     }
 
+    // chave de um .def (secao/chave) como caminho de arquivo dentro de dir
+    std::string defFile(const std::string& def, const std::string& dir, const std::string& sec, const std::string& key, const char* needEnabled = nullptr) {
+        std::string txt, v; if (!readFile(def, txt)) return ""; bool on = !needEnabled;
+        for (auto& s : parseIni(txt)) if (s.name == sec) { for (auto& kv : s.kv) { if (kv.first == key) v = Story::unquote(kv.second); else if (needEnabled && kv.first == needEnabled) on = atoi(kv.second.c_str()) != 0; } break; }
+        return on ? findFileCI(dir, v) : "";
+    }
+    std::string sysStory(const std::string& sec, const std::string& key, const char* en = nullptr) { return defFile(findFileCI(base + "data/", "system.def"), base + "data/", sec, key, en); }
+    std::string charStory(int idx, const std::string& key) { return idx >= 0 && idx < (int)roster.size() ? defFile(roster[idx].def, roster[idx].dir, "arcade", key) : ""; }
+    bool nextStory() { // carrega a proxima da fila; false se acabou
+        while (!storyQueue.empty()) { std::string p = storyQueue.front(); storyQueue.erase(storyQueue.begin()); std::unique_ptr<Story> s(new Story()); if (s->load(p)) { story = std::move(s); if (lg) fprintf(lg, "storyboard: %s\n", p.c_str()); return true; } if (lg) fprintf(lg, "storyboard falhou: %s\n", p.c_str()); }
+        story.reset(); return false;
+    }
+    void playStories(std::vector<std::string> q, bool thenFight) {
+        storyQueue.clear(); for (auto& p : q) if (!p.empty()) storyQueue.push_back(p); storyThenFight = thenFight;
+        if (nextStory()) st = STORY; else endStories();
+    }
+    void endStories() { if (mixer) mixer->stopMusic(); menuMus = 0; if (storyThenFight) startArcadeFight(); else st = MENU; }
+
     void startArcadeFight() { pick[1] = arc[arcStep]; palSel[1] = 1; stageCur = rnd() % stages.size(); startMatch(); }
     void startSurvivalFight() { int n = (int)roster.size(); int o = n > 1 ? (int)(rnd() % (n - 1)) : 0; if (n > 1 && o >= pick[0]) o++; pick[1] = o; palSel[1] = 1; stageCur = rnd() % stages.size(); startMatch(); }
     bool update(const Input& in) {
@@ -163,6 +185,9 @@ struct App {
             if (d & B_OK) {
                 static const int md[5] = {ARCADE, SURVIVAL, WATCH, VERSUS, TRAIN};
                 if (menuCur <= 4) { mode = (Mode)md[menuCur]; st = SELECT; phase = 0; pick[0] = pick[1] = -1; p2human = false; } else if (menuCur == 5) { st = OPTIONS; optCur = 0; } else quit = true; }
+        } else if (st == STORY) {
+            bool skip = ((in.down[0] | in.down[1]) & (B_OK | B_BACK | B_START)) != 0;
+            if (!story || !story->update(mixer, skip)) { flushGfx = true; if (!nextStory()) endStories(); }
         } else if (st == OPTIONS) {
             unsigned d = in.down[0]; Opts& o = gOpts(); const int N = 8;
             if (d & B_UP) optCur = (optCur + N - 1) % N; if (d & B_DOWN) optCur = (optCur + 1) % N;
@@ -186,7 +211,7 @@ struct App {
             if (d & B_OK) { int c = cur[phase]; if (c >= (int)roster.size()) c = rnd() % roster.size(); pick[phase] = c;
                 if (phase == 0) {
                     if (mode == SURVIVAL) { survWins = 0; survLife = 1.0; startSurvivalFight(); }
-                    else if (mode == ARCADE) { arc.clear(); for (int i = 0; i < (int)roster.size(); i++) if (i != c) arc.push_back(i); for (int i = (int)arc.size() - 1; i > 0; i--) std::swap(arc[i], arc[rnd() % (i + 1)]); if (arc.size() > 7) arc.resize(7); arcStep = 0; arcEnd = false; startArcadeFight(); }
+                    else if (mode == ARCADE) { arc.clear(); for (int i = 0; i < (int)roster.size(); i++) if (i != c) arc.push_back(i); for (int i = (int)arc.size() - 1; i > 0; i--) std::swap(arc[i], arc[rnd() % (i + 1)]); if (arc.size() > 7) arc.resize(7); arcStep = 0; arcEnd = false; playStories({charStory(c, "intro.storyboard")}, true); }
                     else { phase = 1; cur[1] = cur[0]; palSel[1] = 1; if (pick[0] == cur[1]) palSel[1] = roster[c].npal >= 2 ? 2 : 1; } }
                 else { if (pick[1] == pick[0] && palSel[1] == palSel[0] && roster[pick[0]].npal >= 2) palSel[1] = palSel[0] % roster[pick[0]].npal + 1; st = STAGE; } }
             else if (d & B_BACK) { if (phase == 1) phase = 0; else st = MENU; }
@@ -224,6 +249,8 @@ struct App {
                 if (mode == SURVIVAL && game->winner == 0) { Char& c = game->pl[0].c; survLife = std::min(1.0, (double)std::max(0, c.life) / c.lifemax + 0.3); survWins++; startSurvivalFight(); }
                 else if (mode == ARCADE && game->winner == 0 && !arcEnd) { arcStep++; startArcadeFight(); }
                 else if (mode == VERSUS) { { if (mixer) mixer->stopAll(); game.reset(); } st = SELECT; phase = 0; pick[0] = pick[1] = -1; menuMus = 0; }
+                else if (mode == ARCADE && game->winner != 0) { toMenu(); playStories({sysStory("game over screen", "storyboard", "enabled")}, false); }
+                else if (mode == ARCADE) { std::string end = charStory(pick[0], "ending.storyboard"); if (end.empty()) end = sysStory("default ending", "storyboard", "enabled"); std::string cr = sysStory("end credits", "storyboard"); toMenu(); playStories({end, cr}, false); }
                 else toMenu(); }
         }
         return flushGfx;
@@ -243,6 +270,7 @@ struct App {
         g.image(1000 + idx, r.px.data(), r.pw, r.ph, x + (s - w) / 2, y + (s - h) / 2, w, h, 1, 1, 1, a, 0, 0, 1, 1);
     }
     void render(Gfx& g) {
+        if (st == STORY) { if (story) story->draw(g); return; }
         double W = g.width(), H = g.height();
         if (st == FIGHT || st == PAUSE || st == RESULT) {
             if (game) game->render(g);

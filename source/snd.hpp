@@ -2,6 +2,8 @@
 #pragma once
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -74,7 +76,7 @@ struct Mixer {
         }
         return false;
     }
-    std::vector<Voice> v; std::mutex m; int outRate = 48000; float master = 0.7f;
+    std::vector<Voice> v; std::mutex m; int outRate = 48000; float master = 0.7f; float lim = 1.0f;
     void play(const std::shared_ptr<Clip>& c, float vol = 1, int chan = -1) {
         if (!c || c->frames() < 2) return; std::lock_guard<std::mutex> l(m);
         if (chan >= 0) for (size_t i = 0; i < v.size();) { if (v[i].chan == chan) v.erase(v.begin() + i); else i++; } // mesmo canal: corta a voz anterior
@@ -105,7 +107,12 @@ struct Mixer {
                 acc[2 * i] += (int)((q[0] + (q[2] - q[0]) * fr) * g) >> 8; acc[2 * i + 1] += (int)((q[1] + (q[3] - q[1]) * fr) * g) >> 8;
                 mfrac += step; while (mfrac >= 1) { mfrac -= 1; mqi += 2; if ((mq.size() - mqi) / 2 < 3) { if (!musicFill()) break; } } } }
         for (size_t i = v.size(); i-- > 0;) if (v[i].pos + 1 >= v[i].c->frames()) v.erase(v.begin() + i);
-        for (int i = 0; i < n * 2; i++) out[i] = (int16_t)std::max(-32768, std::min(32767, acc[i]));
+        // limitador: varios sons juntos passavam do maximo e o corte seco virava chiado
+        int peak = 0; for (int i = 0; i < n * 2; i++) peak = std::max(peak, std::abs(acc[i]));
+        float want = peak > 32000 ? 32000.0f / peak : 1.0f, from = lim;
+        lim = want < lim ? want : std::min(want, lim + 0.02f); // baixa na hora, volta aos poucos
+        for (int i = 0; i < n * 2; i++) { int k = i / 2; float g = k < 64 ? from + (lim - from) * k / 64.0f : lim;
+            out[i] = (int16_t)std::max(-32768, std::min(32767, (int)(acc[i] * g))); }
     }
 };
 }
