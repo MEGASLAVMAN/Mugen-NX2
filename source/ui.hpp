@@ -246,7 +246,7 @@ struct App {
         double W = g.width(), H = g.height();
         if (st == FIGHT || st == PAUSE || st == RESULT) {
             if (game) game->render(g);
-            if (st == FIGHT && mode == ARCADE) Text::draw(g, "ARCADE " + std::to_string(arcStep + 1) + "/" + std::to_string(arc.size()), W / 2, g.height() * (game->lb.ok && game->lb.LH > 240 ? 0.2 : 0.112), 18, 0.9f, 0.9f, 0.5f, 1, 1);
+            if (st == FIGHT && mode == ARCADE && !(game && game->barsOff)) Text::draw(g, "ARCADE " + std::to_string(arcStep + 1) + "/" + std::to_string(arc.size()), W / 2, g.height() * (game->lb.ok && game->lb.LH > 240 ? 0.2 : 0.112), 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == SURVIVAL) Text::draw(g, tr("SURVIVAL  -  VITORIAS: ", "SURVIVAL  -  WINS: ") + std::to_string(survWins), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == TRAIN) Text::draw(g, tr("TREINO  (+: PAUSA)", "TRAINING  (+: PAUSE)"), W / 2, 62, 18, 0.5f, 1, 0.6f, 1, 1);
             if (st == PAUSE) drawPause(g);

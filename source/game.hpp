@@ -195,9 +195,10 @@ struct Game {
         if (!warmed) { warmed = true; lb.prewarm(g, "fight.anim"); lb.prewarm(g, "ko.anim"); }
         if (warmRound != roundNo) { warmRound = roundNo; lb.prewarm(g, roundKind() == 0 ? std::string("round.final.anim") : "round" + std::to_string(roundNo) + ".anim"); }
     }
+    bool barsOff = false; // AssertSpecial nobardisplay
     void drawLifebar(Gfx& g) {
-        warmLifebar(g); lb.draw(g, lbState()); lb.drawTime(g, gOpts().secs > 0 ? (timer + 59) / 60 : -1);
-        for (int i = 0; i < 2; i++) { lb.drawWins(g, i, icons[i]); lb.drawCombo(g, i, cmbHits[i], cmbAge[i]); }
+        warmLifebar(g); if (!barsOff) { lb.draw(g, lbState()); lb.drawTime(g, gOpts().secs > 0 ? (timer + 59) / 60 : -1);
+        for (int i = 0; i < 2; i++) { lb.drawWins(g, i, icons[i]); lb.drawCombo(g, i, cmbHits[i], cmbAge[i]); } }
         bool ko = pl[0].c.life <= 0 || pl[1].c.life <= 0; int fa = fightAt(), fightT = introDone ? ctrlAt() - fa + postT : annT - fa;
         int fl = lb.has("round", "fight.anim") ? lb.animLen((int)lb.num("round", "fight.anim")) : 40;
         if (!introDone && annT >= 1 && annT <= fa) lb.announceRound(g, "round", annT - 1, std::to_string(roundNo), roundKind());
@@ -224,11 +225,14 @@ struct Game {
         // fundo (camada 0..)
         auto bgFx = [&]() { if (w.bgT == 0) return; for (int q = 0; q < 3; q++) { g.fxMul[q] = w.bgMul[q]; g.fxAdd[q] = w.bgAdd[q] + (w.bgPer > 0 ? w.bgSin[q] * (float)sin(frame * 6.2831853 / w.bgPer) : 0.f); } };
         auto envRect = [&]() { g.rect(0, 0, g.width(), g.height(), w.envCol[0] / 255.f, w.envCol[1] / 255.f, w.envCol[2] / 255.f, 1); };
+        int gasp = 0; for (Char* x : w.ch) if (!x->dead) gasp |= x->asp; // AssertSpecial vale para a tela toda (inclusive dos helpers)
+        if (gasp & 32) g.rect(0, 0, g.width(), g.height(), 0, 0, 0, 1);
         bgFx();
         for (int pass = 0; pass < 2; pass++) {
             if (pass == 1) { g.fxReset(); if (w.envT != 0 && w.envUnder) envRect(); if (w.pauseT > 0 && w.pauseDark) g.rect(0, 0, g.width(), g.height(), 0, 0, 0, 0.65f); drawActors(g, S, cx, groundY - camY * S, camX); bgFx(); }
             for (auto& b : st.bgs) {
                 if ((pass == 0) != (b.layer <= 0)) continue;
+                if (gasp & (pass == 0 ? 32 : 64)) continue;
                 int gp = b.g, n = b.n; int k = -1; int btr = b.trans; double bal = b.alpha, fox = 0, foy = 0;
                 if (b.anim) { auto it = st.air.find(b.action); if (it == st.air.end() || it->second.f.empty()) continue; auto& f = it->second.f[std::min<int>(b.animFrame, it->second.f.size() - 1)]; gp = f.g; n = f.n; fox = f.x; foy = f.y;
                     if (!f.trans.empty()) { airTrans(f.trans, btr, bal); } } // o "A" do quadro tambem vale no fundo
@@ -247,7 +251,7 @@ struct Game {
         }
         g.fxReset(); if (w.envT != 0 && !w.envUnder) envRect();
         // HUD: a barra do proprio pacote (fight.def); sem ela, uma barra simples
-        if (lb.ok) drawLifebar(g); else
+        barsOff = (gasp & 8) != 0; if (barsOff && !lb.ok) {} else if (lb.ok) drawLifebar(g); else
         { double W = g.width(); double bw = W * 0.40;
           for (int i = 0; i < 2; i++) { Char& c = pl[i].c; double x0 = i == 0 ? W * 0.04 : W * 0.96 - bw; double fr = std::max(0.0, std::min(1.0, c.life / (double)c.lifemax));
             g.rect(x0 - 4, 16, bw + 8, 30, 0, 0, 0, 0.75f); g.rect(x0, 20, bw, 22, 0.35f, 0.04f, 0.04f, 1);

@@ -78,7 +78,7 @@ struct Char {
     std::vector<Char*> targets;
     double angVal = 0, drawAng = 0, drawSX = 1, drawSY = 1; int pfxT = 0; float pfxAdd[3] = {0, 0, 0}, pfxMul[3] = {1, 1, 1}, pfxSinA[3] = {0, 0, 0}; int pfxPer = 0; // angulo e palfx
     int sprPri = 0; bool noBound = false; double pushF = 0, pushB = 0; struct Ovr { int state = 0, pairs = 0, stateno = -1, time = 0; } ovr[8]; // HitOverride
-    int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko
+    int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko 32=nobg 64=nofg
     int rsG = -1, rsI = 0, rdG = -1, rdI = 0; // RemapPal de efeitos (paletas fora do grupo 1)
     double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
     double scaleX() const { return hsx != 0 ? hsx : cd->xscale; }
@@ -775,7 +775,7 @@ inline void Char::exec(const Ctrl& c) {
     if (t == "trans") { std::string s = P("trans") ? symText(P("trans")) : "default"; if (s.rfind("addalpha", 0) == 0) { ctrans = 1; if (auto an = P("alpha")) calpha = std::max(0.0, std::min(1.0, ev(listAt(an, 0)).d() / 256.0)); } else if (s.rfind("add", 0) == 0) { ctrans = 1; if (s == "add1") calpha = 0.6; } else if (s.rfind("sub", 0) == 0) ctrans = 2; else if (s == "none") ctrans = 3; return; }
     if (t == "remappal") { auto s = P("source"); auto d = P("dest"); if (s && d && listAt(d, 1) && listAt(s, 1)) { int sg = ev(listAt(s, 0)).n(); if (sg == 1) { Char* r = root ? root : this; r->rmG = ev(listAt(d, 0)).n(); r->rmI = ev(listAt(d, 1)).n(); } else { rsG = sg; rsI = ev(listAt(s, 1)).n(); rdG = ev(listAt(d, 0)).n(); rdI = ev(listAt(d, 1)).n(); } } return; }
     if (t == "gravity") { vy += constD("movement.yaccel", 0.44); return; }
-    if (t == "assertspecial") { for (const char* k : {"flag", "flag2", "flag3"}) if (auto n = P(k)) { std::string s = symText(n); if (s == "invisible") asp |= 1; else if (s == "noshadow") asp |= 2; else if (s == "intro") asp |= 4; else if (s == "nobardisplay") asp |= 8; else if (s == "noko") asp |= 16; } return; }
+    if (t == "assertspecial") { for (const char* k : {"flag", "flag2", "flag3"}) if (auto n = P(k)) { std::string s = symText(n); if (s == "invisible") asp |= 1; else if (s == "noshadow") asp |= 2; else if (s == "intro") asp |= 4; else if (s == "nobardisplay") asp |= 8; else if (s == "noko") asp |= 16; else if (s == "nobg") asp |= 32; else if (s == "nofg") asp |= 64; } return; }
     if (t == "playerpush") { if (P("value") && I("value", 1) == 0) noPush = true; return; }
     if (t == "modifyexplod") { int eid = I("id", -1); for (auto& e : W->explods) if (!e.dead && e.owner == this && (eid < 0 || e.id == eid)) {
         if (auto n = P("pos")) { e.bx = ev(listAt(n, 0)).d(); if (listAt(n, 1)) e.by = ev(listAt(n, 1)).d(); if (!e.bound) { e.x = e.owner->x + e.bx * e.owner->facing; e.y = e.owner->y + e.by; } }
