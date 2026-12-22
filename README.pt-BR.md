@@ -80,6 +80,24 @@ Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, se
 
 Copie o `.def` e o `.sff` do cenário para `stages/`, mantendo os caminhos que o `.def` usa. Ele aparece na lista de cenários.
 
+## Adicionar músicas
+
+**Música do cenário**
+
+1. Copie o `.mp3` para `sound/`, por exemplo `sound/minha-musica.mp3`.
+2. Abra o `.def` do cenário num editor de texto e coloque:
+
+```
+[Music]
+bgmusic = sound/minha-musica.mp3
+```
+
+O caminho é contado a partir de `/switch/Mugen-NX2/`.
+
+**Música do menu:** substitua `data/menu.mp3`, mantendo o nome.
+
+Somente MP3. As faixas repetem sozinhas.
+
 ## Limitações
 
 - Sprites somente em **SFF v2** (MUGEN 1.0/1.1). Personagens e cenários antigos em SFF v1 não carregam.

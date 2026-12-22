@@ -82,6 +82,24 @@ Special moves follow each character's `.cmd` file. Hold back to guard.
 
 Copy the stage's `.def` and `.sff` into `stages/`, keeping the paths the `.def` uses. It shows up in the stage list.
 
+## Adding music
+
+**Stage music**
+
+1. Copy the `.mp3` into `sound/`, for example `sound/my-song.mp3`.
+2. Open the stage's `.def` in a text editor and set:
+
+```
+[Music]
+bgmusic = sound/my-song.mp3
+```
+
+The path is relative to `/switch/Mugen-NX2/`.
+
+**Menu music:** replace `data/menu.mp3`, keeping the same name.
+
+MP3 only. Tracks loop automatically.
+
 ## Limitations
 
 - **SFF v2** sprites only (MUGEN 1.0/1.1). Older SFF v1 characters and stages do not load.
