@@ -1,0 +1,55 @@
+// Interface grafica + texto (independente de plataforma)
+#pragma once
+#include "sff.hpp"
+#include "font_data.hpp"
+#include <string>
+#include <vector>
+#include <cmath>
+
+namespace mgn {
+
+struct Gfx {
+    virtual ~Gfx() {}
+    // desenha o sprite k de 'sff' com o eixo em (x,y) da tela (pixels fisicos); sx,sy = escala; trans: 0 normal, 1 add, 2 sub; alpha 0..1
+    virtual void sprite(Sff& sff, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) = 0;
+    virtual void rect(double x, double y, double w, double h, float r, float g, float b, float a) = 0;
+    // imagem RGBA propria (retratos, fonte). 'id' identifica a textura no cache; px so e lido na primeira vez. uv em 0..1
+    virtual void image(int id, const uint32_t* px, int w, int h, double x, double y, double dw, double dh, float r, float g, float b, float a, double u0, double v0, double u1, double v1) = 0;
+    virtual void flush() {} // descarta texturas em cache (ao trocar de personagens)
+    virtual int width() = 0; virtual int height() = 0;
+    // efeitos para o proximo sprite: rotacao (rad, anti-horario) em torno do eixo; multiplicador/soma de cor (palfx)
+    double rot = 0; float fxMul[3] = {1, 1, 1}, fxAdd[3] = {0, 0, 0};
+    void fxReset() { rot = 0; for (int i = 0; i < 3; i++) { fxMul[i] = 1; fxAdd[i] = 0; } }
+};
+
+namespace Text {
+    inline std::vector<uint32_t>& atlas() {
+        static std::vector<uint32_t> a;
+        if (a.empty()) {
+            std::vector<unsigned char> raw((size_t)FONT_W * FONT_H); uLongf n = raw.size(); uncompress(raw.data(), &n, FONT_Z, FONT_ZLEN);
+            a.resize(raw.size()); for (size_t i = 0; i < raw.size(); i++) a[i] = ((uint32_t)raw[i] << 24) | 0x00FFFFFFu;
+        }
+        return a;
+    }
+    // UTF-8 -> codigos Latin-1 (o resto vira '?')
+    inline std::vector<int> decode(const std::string& s) {
+        std::vector<int> r; for (size_t i = 0; i < s.size();) { unsigned char c = s[i];
+            if (c < 0x80) { r.push_back(c); i++; }
+            else if ((c & 0xE0) == 0xC0 && i + 1 < s.size()) { int cp = ((c & 0x1F) << 6) | (s[i + 1] & 0x3F); r.push_back(cp < 256 ? cp : '?'); i += 2; }
+            else { r.push_back(c >= 160 ? c : '?'); while (i + 1 < s.size() && ((unsigned char)s[i + 1] & 0xC0) == 0x80) i++; i++; } }
+        return r;
+    }
+    inline double width(const std::string& s, double size) { double sc = size / 34.0, w = 0; for (int c : decode(s)) if (c >= FONT_FIRST && c <= FONT_LAST) w += FONT_ADV[c - FONT_FIRST] * sc; return w; }
+    // align: 0 esquerda, 1 centro, 2 direita
+    inline void draw(Gfx& g, const std::string& s, double x, double y, double size, float r, float gg, float b, float a = 1.0f, int align = 0, bool shadow = true) {
+        double sc = size / 34.0; double w = width(s, size); if (align == 1) x -= w / 2; else if (align == 2) x -= w;
+        auto& at = atlas();
+        for (int pass = shadow ? 0 : 1; pass < 2; pass++) { double px = x + (pass == 0 ? size * 0.07 : 0), py = y + (pass == 0 ? size * 0.07 : 0);
+            for (int c : decode(s)) { if (c < FONT_FIRST || c > FONT_LAST) continue; int i = c - FONT_FIRST; int cx = (i % FONT_COLS) * FONT_CW, cy = (i / FONT_COLS) * FONT_CH;
+                if (c != ' ' && FONT_ADV[i] > 0) g.image(1, at.data(), FONT_W, FONT_H, px - 3 * sc, py - 2 * sc, FONT_CW * sc, FONT_CH * sc, pass == 0 ? 0 : r, pass == 0 ? 0 : gg, pass == 0 ? 0 : b, pass == 0 ? a * 0.7f : a,
+                    (double)cx / FONT_W, (double)cy / FONT_H, (double)(cx + FONT_CW) / FONT_W, (double)(cy + FONT_CH) / FONT_H);
+                px += FONT_ADV[i] * sc; } }
+    }
+}
+
+} // namespace mgn

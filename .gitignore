@@ -1,0 +1,10 @@
+build/
+*.elf
+*.nro
+*.nacp
+*.sff
+*.snd
+*.mp3
+/out*
+/test/
+/SD_para_copiar/

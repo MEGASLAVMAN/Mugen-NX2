@@ -1,0 +1,63 @@
+// Mugen-NX2 - motor MUGEN/Ikemen proprio para Switch 2 (C++ sobre EGL+GLES3)
+#include <switch.h>
+#include <EGL/egl.h>
+#include "gfx_gles.hpp"
+#include "ui.hpp"
+using namespace mgn;
+
+static EGLDisplay dpy; static EGLContext ctx; static EGLSurface surf;
+static bool createWindow() {
+    dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY); if (!eglInitialize(dpy, NULL, NULL)) return false; eglBindAPI(EGL_OPENGL_ES_API);
+    const EGLint ca[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE};
+    EGLConfig cfg; EGLint n; if (!eglChooseConfig(dpy, ca, &cfg, 1, &n) || !n) return false;
+    surf = eglCreateWindowSurface(dpy, cfg, nwindowGetDefault(), NULL); if (surf == EGL_NO_SURFACE) return false;
+    const EGLint cx[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE}; ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, cx); if (ctx == EGL_NO_CONTEXT) return false;
+    eglMakeCurrent(dpy, surf, surf, ctx); eglSwapInterval(dpy, 1); return true;
+}
+
+static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
+    padUpdate(&pad); u64 d = padGetButtonsDown(&pad), h = padGetButtons(&pad); HidAnalogStickState ls = padGetStickPos(&pad, 0);
+    bool l = (h & HidNpadButton_Left) || ls.x < -14000, r = (h & HidNpadButton_Right) || ls.x > 14000, u = (h & HidNpadButton_Up) || ls.y > 16000, dn = (h & HidNpadButton_Down) || ls.y < -16000;
+    held = (l ? B_LEFT : 0) | (r ? B_RIGHT : 0) | (u ? B_UP : 0) | (dn ? B_DOWN : 0);
+    down = 0; static unsigned prev[2] = {0, 0}; (void)prev;
+    if (d & HidNpadButton_Left) down |= B_LEFT; if (d & HidNpadButton_Right) down |= B_RIGHT; if (d & HidNpadButton_Up) down |= B_UP; if (d & HidNpadButton_Down) down |= B_DOWN;
+    if (d & HidNpadButton_A) down |= B_OK; if (d & HidNpadButton_B) down |= B_BACK; if (d & HidNpadButton_Plus) down |= B_START; if (d & HidNpadButton_L) down |= B_L; if (d & HidNpadButton_R) down |= B_R;
+    // luta: Y=a, X=b, R=c, B=x, A=y, L=z, Minus=start (como no teste anterior)
+    int m = held & (B_LEFT | B_RIGHT | B_UP | B_DOWN) ? 0 : 0; fight = 0;
+    if (l) fight |= K_L; if (r) fight |= K_R; if (u) fight |= K_U; if (dn) fight |= K_D; (void)m;
+    if (h & HidNpadButton_Y) fight |= K_A; if (h & HidNpadButton_X) fight |= K_B; if (h & HidNpadButton_R) fight |= K_C;
+    if (h & HidNpadButton_B) fight |= K_X; if (h & HidNpadButton_A) fight |= K_Y; if (h & HidNpadButton_L) fight |= K_Z; if (h & HidNpadButton_Minus) fight |= K_S;
+}
+
+static Mixer g_mixer; static bool g_audioRun = true; static Thread g_athr; static bool g_audioOk = false;
+static void audioThread(void*) {
+    const int N = 960, NB = 4; alignas(0x1000) static int16_t bufs[NB][0x1000 / 2 * 2]; static AudioOutBuffer ab[NB];
+    for (int i = 0; i < NB; i++) { memset(bufs[i], 0, sizeof(bufs[i])); ab[i].next = NULL; ab[i].buffer = bufs[i]; ab[i].buffer_size = 0x2000; ab[i].data_size = N * 4; ab[i].data_offset = 0; audoutAppendAudioOutBuffer(&ab[i]); }
+    while (g_audioRun) {
+        AudioOutBuffer* rel = NULL; u32 cnt = 0; if (R_FAILED(audoutWaitPlayFinish(&rel, &cnt, 100000000ULL)) || !rel) continue;
+        g_mixer.mix((int16_t*)rel->buffer, N); rel->data_size = N * 4; audoutAppendAudioOutBuffer(rel);
+    }
+}
+int main(int argc, char** argv) {
+    (void)argc; (void)argv;
+    FILE* lg = fopen("sdmc:/switch/Mugen-NX2/log.txt", "w"); if (lg) setvbuf(lg, NULL, _IOLBF, 0);
+    padConfigureInput(2, HidNpadStyleSet_NpadStandard);
+    PadState pad1, pad2; padInitialize(&pad1, HidNpadIdType_No1, HidNpadIdType_Handheld); padInitialize(&pad2, HidNpadIdType_No2);
+    if (!createWindow()) { if (lg) fprintf(lg, "janela falhou\n"); return 1; }
+    if (lg) fprintf(lg, "GL: %s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
+    GlesGfx gfx; gfx.init(1280, 720, lg);
+    if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) { g_mixer.outRate = audoutGetSampleRate(); if (g_mixer.outRate < 8000) g_mixer.outRate = 48000; g_audioOk = R_SUCCEEDED(threadCreate(&g_athr, audioThread, NULL, NULL, 0x10000, 0x2B, -2)) && R_SUCCEEDED(threadStart(&g_athr)); }
+    if (lg) fprintf(lg, "audio: %d (%d Hz)\n", (int)g_audioOk, g_mixer.outRate);
+    static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; app.init("sdmc:/switch/Mugen-NX2/", lg);
+    u64 t0 = armGetSystemTick(); int frames = 0;
+    while (appletMainLoop() && !app.quit) {
+        Input in; padUpdate(&pad2); in.pad2 = padIsNpadActive(&pad2, HidNpadIdType_No2) || (padGetStyleSet(&pad2) != 0);
+        readPad(pad1, in.down[0], in.held[0], in.fight[0]);
+        if (in.pad2) readPad(pad2, in.down[1], in.held[1], in.fight[1]);
+        if (app.update(in)) gfx.flush();
+        gfx.clear(0.0f, 0.0f, 0.0f); app.render(gfx); eglSwapBuffers(dpy, surf);
+        if (++frames == 600) { u64 t1 = armGetSystemTick(); if (lg) fprintf(lg, "600 quadros em %.2fs\n", (double)(t1 - t0) / armGetSystemTickFreq()); t0 = t1; frames = 0; }
+    }
+    g_audioRun = false; if (g_audioOk) { threadWaitForExit(&g_athr); threadClose(&g_athr); audoutStopAudioOut(); audoutExit(); }
+    return 0;
+}
