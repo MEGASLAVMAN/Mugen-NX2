@@ -49,10 +49,10 @@ struct GlesGfx : Gfx {
     }
     void prewarm(Sff& s, int k) override { tex(s, k); }
     void blend(int trans) {
-        if (trans == 3) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA); }
-        else if (trans == 1) { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
-        else if (trans == 2) { glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); glBlendFunc(GL_SRC_ALPHA, GL_ONE); }
-        else { glBlendEquation(GL_FUNC_ADD); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); }
+        // o alfa da tela fica sempre opaco: a mistura so pode mexer na cor
+        glBlendEquationSeparate(trans == 2 ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);
+        if (trans == 3) glBlendFuncSeparate(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        else glBlendFuncSeparate(GL_SRC_ALPHA, (trans == 1 || trans == 2) ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     }
     void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override {
         if (trans >= 1000) { sprite(s, k, x, y, sx, sy, flipH, 3, 1.0 - (trans - 1000) / 256.0); sprite(s, k, x, y, sx, sy, flipH, 1, alpha); return; }

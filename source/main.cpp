@@ -1,4 +1,5 @@
 // Mugen-NX2 - motor MUGEN/Ikemen proprio para Switch 2 (C++ sobre EGL+GLES3)
+#include <cmath>
 #include <switch.h>
 #include <EGL/egl.h>
 #include "gfx_gles.hpp"
@@ -17,16 +18,21 @@ static bool createWindow() {
 
 static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
     padUpdate(&pad); u64 d = padGetButtonsDown(&pad), h = padGetButtons(&pad); HidAnalogStickState ls = padGetStickPos(&pad, 0);
-    bool l = (h & HidNpadButton_Left) || ls.x < -14000, r = (h & HidNpadButton_Right) || ls.x > 14000, u = (h & HidNpadButton_Up) || ls.y > 16000, dn = (h & HidNpadButton_Down) || ls.y < -16000;
+    bool al = false, ar = false, au = false, ad = false;
+    if ((double)ls.x * ls.x + (double)ls.y * ls.y > 11000.0 * 11000.0) { double g = atan2((double)ls.y, (double)ls.x) * 180.0 / 3.14159265358979; // 8 direcoes iguais (45 graus cada)
+        ar = g > -67.5 && g < 67.5; au = g > 22.5 && g < 157.5; al = g > 112.5 || g < -112.5; ad = g > -157.5 && g < -22.5; }
+    bool l = (h & HidNpadButton_Left) || al, r = (h & HidNpadButton_Right) || ar, u = (h & HidNpadButton_Up) || au, dn = (h & HidNpadButton_Down) || ad;
     held = (l ? B_LEFT : 0) | (r ? B_RIGHT : 0) | (u ? B_UP : 0) | (dn ? B_DOWN : 0);
     down = 0; static unsigned prev[2] = {0, 0}; (void)prev;
     if (d & HidNpadButton_Left) down |= B_LEFT; if (d & HidNpadButton_Right) down |= B_RIGHT; if (d & HidNpadButton_Up) down |= B_UP; if (d & HidNpadButton_Down) down |= B_DOWN;
     if (d & HidNpadButton_A) down |= B_OK; if (d & HidNpadButton_B) down |= B_BACK; if (d & HidNpadButton_Plus) down |= B_START; if (d & HidNpadButton_L) down |= B_L; if (d & HidNpadButton_R) down |= B_R;
-    // luta no padrao MUGEN/Ikemen de controle: fila de cima x y z = Y X R; fila de baixo a b c = B A ZR; L e ZL repetem z e c; Minus = start do MUGEN
+    // luta no padrao MUGEN/Ikemen de controle: fila de cima x y z = Y X R; fila de baixo a b c = B A ZR; L = x+y e ZL = a+b; Minus = start do MUGEN
     int m = held & (B_LEFT | B_RIGHT | B_UP | B_DOWN) ? 0 : 0; fight = 0;
     if (l) fight |= K_L; if (r) fight |= K_R; if (u) fight |= K_U; if (dn) fight |= K_D; (void)m;
-    if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & (HidNpadButton_ZR | HidNpadButton_ZL)) fight |= K_C;
-    if (h & HidNpadButton_Y) fight |= K_X; if (h & HidNpadButton_X) fight |= K_Y; if (h & (HidNpadButton_R | HidNpadButton_L)) fight |= K_Z; if (h & HidNpadButton_Minus) fight |= K_S;
+    if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & HidNpadButton_ZR) fight |= K_C;
+    if (h & HidNpadButton_Y) fight |= K_X; if (h & HidNpadButton_X) fight |= K_Y; if (h & HidNpadButton_R) fight |= K_Z;
+    if (h & HidNpadButton_L) fight |= K_X | K_Y; // atalho: dois botoes de cima
+    if (h & HidNpadButton_ZL) fight |= K_A | K_B; // atalho: dois botoes de baixo if (h & HidNpadButton_Minus) fight |= K_S;
 }
 
 static Mixer g_mixer; static bool g_audioRun = true; static Thread g_athr; static bool g_audioOk = false;

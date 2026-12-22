@@ -50,16 +50,20 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 | Direcional ou analógico esquerdo | Andar, pular, agachar |
 | B | a |
 | A | b |
-| ZR (ou ZL) | c |
+| ZR | c |
 | Y | x |
 | X | y |
-| R (ou L) | z |
+| R | z |
+| L | x + y juntos (atalho) |
+| ZL | a + b juntos (atalho) |
 | - | start (dentro da luta) |
 | + | Pausa |
 
 Na tela, a fila de cima (Y, X, R) são os golpes x, y, z e a de baixo (B, A, ZR) são a, b, c, como num controle no MUGEN. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou ZR; com a barra cheia, Y solta a Explosão.
 
-Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás.
+Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás. O analógico esquerdo tem oito direções iguais, o que facilita a meia-lua.
+
+O menu de pausa tem Continuar, Lista de golpes (montada a partir do `.cmd` do personagem, com os botões do Switch), Trocar personagem, Menu principal e Sair.
 
 Músicas: cada cenário toca a sua; o menu usa `data/menu.mp3`, a seleção `data/select.mp3` e a tela de vitória `data/win.mp3`.
 

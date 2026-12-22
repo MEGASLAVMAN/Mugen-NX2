@@ -175,7 +175,9 @@ struct Lifebar {
         double x = num("round", p + ".offset", 0, num("round", "round.default.offset", 0, LW / 2)) + num("round", "pos", 0), y = num("round", p + ".offset", 1, num("round", "round.default.offset", 1, LH * 0.4)) + num("round", "pos", 1);
         if (has("round", p + ".anim")) { anim(g, (int)num("round", p + ".anim"), x, y, time, true); return; }
         std::string t = str("round", p + ".text", what == "draw" ? "Draw Game" : ""); size_t q = t.find("%i"); if (q == std::string::npos) q = t.find("%s"); if (q != std::string::npos) t.replace(q, 2, arg);
-        textDef(g, "round", p, t, x, y);
+        double sc = 1; int fn = (int)num("round", p + ".font", 0, 1);
+        if ((what == "win" || what == "draw") && fn >= 1 && fn <= 9 && font[fn].ok) { sc = 0.5; double wd = font[fn].width(t); if (wd * sc > LW * 0.7) sc = LW * 0.7 / wd; } // pedido: aviso de vitoria menor
+        text(g, fn, (int)num("round", p + ".font", 1), (int)num("round", p + ".font", 2), t, x, y, sc);
     }
     int animLen(int no) const { auto it = air.find(no); int t = 0; if (it != air.end()) for (auto& f : it->second.f) if (f.time > 0) t += f.time; return t; }
     // decodifica antes os quadros grandes de um anuncio para nao engasgar

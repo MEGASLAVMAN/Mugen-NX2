@@ -52,16 +52,20 @@ If you copy files over FTP, close the FTP server before launching the game.
 | D-pad or left stick | Walk, jump, crouch |
 | B | a |
 | A | b |
-| ZR (or ZL) | c |
+| ZR | c |
 | Y | x |
 | X | y |
-| R (or L) | z |
+| R | z |
+| L | x + y together (shortcut) |
+| ZL | a + b together (shortcut) |
 | - | start (in-fight) |
 | + | Pause |
 
 The top row (Y, X, R) is x, y, z and the bottom row (B, A, ZR) is a, b, c, as on a pad in MUGEN. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or ZR; with enough power, Y casts Explosion.
 
-Special moves follow each character's `.cmd` file. Hold back to guard.
+Special moves follow each character's `.cmd` file. Hold back to guard. The left stick reads eight equal directions, which makes quarter-circle motions easier.
+
+The pause menu has Continue, Command list (built from the character's `.cmd`, shown with Switch buttons), Character change, Main menu and Exit.
 
 Music: each stage plays its own track; the menu uses `data/menu.mp3`, the select screens `data/select.mp3` and the victory screen `data/win.mp3`.
 

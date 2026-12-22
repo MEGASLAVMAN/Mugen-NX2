@@ -1,5 +1,7 @@
 // Menus: selecao de personagem/cenario, pausa, resultado. Independente de plataforma.
 #pragma once
+#include <set>
+#include <cmath>
 #include "game.hpp"
 #include <dirent.h>
 #include <sys/stat.h>
@@ -69,6 +71,62 @@ struct App {
         std::string p = Game::dataDir() + (want == 3 ? "win.mp3" : want == 2 ? "select.mp3" : "menu.mp3");
         if (!has(p)) { if (want == 3) return; p = Game::dataDir() + "menu.mp3"; if (!has(p)) return; }
         mixer->playMusic(p, want != 3); } // vitoria toca uma vez (system.def: victory.bgm.loop = 0)
+    // ---- pausa no estilo do Ikemen: luta congelada, caixa com cursor, sons do system.snd
+    struct Move { std::string name; std::vector<CmdElem> seq; };
+    std::vector<Move> moves; int cmdPage = -1, pauseWho = 0; SndBank sysSnd; bool sysSndTried = false;
+    void menuSnd(int n) { if (!mixer) return; if (!sysSndTried) { sysSndTried = true; sysSnd.open(base + "data/system.snd"); } auto c = sysSnd.get(100, n); if (c) mixer->play(c, 1.0f); }
+    void resume() { st = FIGHT; if (mixer) mixer->resumeSfx(); }
+    void buildMoves(int who) {
+        moves.clear(); if (!game) return; std::set<std::string> seen;
+        for (const Cmd& c : game->pl[who].cd.cmds) {
+            if (c.seq.empty() || c.seq.size() > 7 || c.name.find("recovery") != std::string::npos || c.name.rfind("hold", 0) == 0 || c.name.rfind("ai", 0) == 0 || c.name.rfind("cpu", 0) == 0) continue;
+            int btn = 0; for (auto& e : c.seq) btn |= e.btn; if (!btn) continue;
+            int n = 0; for (int m = c.seq.back().btn; m; m &= m - 1) n++;
+            if (c.seq.size() < 2 && n < 2) continue; // golpe comum (um botao) fica fora da lista
+            std::string key; for (auto& e : c.seq) key += std::to_string(e.dirs) + "," + std::to_string(e.btn) + (e.hold ? "h" : "") + ";";
+            if (!seen.insert(key).second) continue;
+            std::string nm = c.name; for (auto& ch : nm) ch = (char)toupper((unsigned char)ch);
+            moves.push_back({nm, c.seq}); }
+    }
+    static void drawArrow(Gfx& g, double x, double y, double s, int dirs) { // x,y = centro; "tras" aponta para a esquerda
+        double dx = (dirs & K_R) ? 1 : (dirs & K_L) ? -1 : 0, dy = (dirs & K_D) ? 1 : (dirs & K_U) ? -1 : 0; if (dx == 0 && dy == 0) return;
+        double k = std::sqrt(dx * dx + dy * dy); dx /= k; dy /= k; double t = s * 0.16;
+        auto dot = [&](double px, double py) { g.rect(px - t / 2, py - t / 2, t, t, 1, 1, 1, 1); };
+        for (int i = -10; i <= 10; i++) dot(x + dx * s * 0.45 * i / 10.0, y + dy * s * 0.45 * i / 10.0);
+        double tx = x + dx * s * 0.45, ty = y + dy * s * 0.45;
+        for (int i = 1; i <= 8; i++) { double u = s * 0.34 * i / 8.0, a = 0.7071;
+            dot(tx + (-dx * a + dy * a) * u, ty + (-dy * a - dx * a) * u); dot(tx + (-dx * a - dy * a) * u, ty + (-dy * a + dx * a) * u); }
+    }
+    static std::string btnNames(int m) { static const int bit[7] = {K_X, K_Y, K_Z, K_A, K_B, K_C, K_S}; static const char* nm[7] = {"Y", "X", "R", "B", "A", "ZR", "-"};
+        std::string r; for (int i = 0; i < 7; i++) if (m & bit[i]) r += (r.empty() ? "" : "+") + std::string(nm[i]); return r; }
+    void drawPause(Gfx& g) {
+        double W = g.width(), H = g.height(), u = H / 240.0, ox = W / 2 - 160 * u;
+        g.rect(0, 0, W, H, 0, 0, 0, 0.35f);
+        if (cmdPage >= 0) {
+            g.rect(W * 0.12, H * 0.05, W * 0.76, H * 0.90, 0, 0, 0, 0.8f);
+            int pages = std::max(1, ((int)moves.size() + 9) / 10);
+            Text::draw(g, std::string(tr("LISTA DE GOLPES", "COMMAND LIST")) + "  " + std::to_string(cmdPage + 1) + "/" + std::to_string(pages), W / 2, H * 0.07, 34, 1, 0.9f, 0.2f, 1, 1);
+            double y = H * 0.17, rowH = H * 0.064;
+            for (int i = cmdPage * 10; i < (int)moves.size() && i < cmdPage * 10 + 10; i++, y += rowH) {
+                Text::draw(g, moves[i].name.substr(0, 24), W * 0.15, y, 26, 0.85f, 0.85f, 0.85f, 1, 0);
+                double x = W * 0.48;
+                for (auto& e : moves[i].seq) {
+                    if (e.hold) { std::string h = tr("segure", "hold"); Text::draw(g, h, x, y, 22, 0.6f, 0.8f, 1, 1, 0); x += 98; }
+                    if (e.dirs) { drawArrow(g, x + 14, y + 13, 28, e.dirs); x += 36; }
+                    if (e.btn) { std::string b = btnNames(e.btn); Text::draw(g, b, x, y, 26, 1, 0.85f, 0.2f, 1, 0); x += 18 + 17 * b.size(); }
+                } }
+            if (moves.empty()) Text::draw(g, tr("Sem golpes na lista.", "Command list not found."), W / 2, H * 0.45, 28, 1, 1, 1, 1, 1);
+            Text::draw(g, "L = Y+X    ZL = B+A", W / 2, H * 0.83, 24, 0.6f, 0.8f, 1, 1, 1);
+            Text::draw(g, tr("Setas: virado para a direita.  B: voltar", "Arrows assume you face right.  B: back"), W / 2, H * 0.89, 22, 0.7f, 0.7f, 0.7f, 1, 1);
+            return; }
+        Text::draw(g, tr("PAUSA", "PAUSE"), W / 2, 40 * u, 16 * u, 1, 1, 1, 1, 1);
+        const char* it[5] = {tr("CONTINUAR", "CONTINUE"), tr("LISTA DE GOLPES", "COMMAND LIST"), tr("TROCAR PERSONAGEM", "CHARACTER CHANGE"), tr("MENU PRINCIPAL", "MAIN MENU"), tr("SAIR", "EXIT")};
+        double x0 = ox + 85 * u, y0 = 66 * u, step = 14 * u;
+        g.rect(x0 - 5 * u, y0 - 4 * u, 159 * u, step * 5 + 6 * u, 0, 0, 0, 0.5f);
+        float pulse = 0.18f + 0.12f * (float)std::fabs(std::sin(tick * 0.08));
+        g.rect(x0 - 4 * u, y0 + pauseCur * step - 1.5 * u, 157 * u, step, 1, 1, 1, pulse);
+        for (int i = 0; i < 5; i++) { float c = i == pauseCur ? 1.0f : 0.75f; Text::draw(g, it[i], x0, y0 + i * step, 9 * u, c, c, c, 1, 0); }
+    }
     void toMenu() { if (mixer) mixer->stopAll(); game.reset(); st = MENU; phase = 0; pick[0] = pick[1] = -1; menuMus = 0; }
     static const char* quote(const std::string& name, int variant) {
         static const char* Q[] = {"Ainda falta muito para me alcancar.", "A luta acabou. Descanse.", "Foi um bom combate... para voce.", "Nao subestime o meu poder.", "Mais forte do que ontem, mais fraco que amanha. Eu venci.", "Treine mais e tente de novo.", "Esse e o resultado da minha determinacao.", "Minha vontade nao se quebra.", "Eu nao posso perder aqui.", "Que o destino decida o proximo duelo."};
@@ -141,13 +199,25 @@ struct App {
         } else if (st == LOADING) {
             if (--loadWait <= 0) { flushGfx = true; doLoad(); }
         } else if (st == FIGHT) {
-            if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; }
+            if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; cmdPage = -1; pauseWho = (in.down[0] & B_START) ? 0 : 1; if (mixer) mixer->pauseSfx(); menuSnd(1); }
             else { game->update(in.fight[0], p2human && in.pad2 ? in.fight[1] : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
         } else if (st == PAUSE) {
             unsigned d = in.down[0] | (p2human ? in.down[1] : 0);
-            if (d & B_UP) pauseCur = (pauseCur + 2) % 3; if (d & B_DOWN) pauseCur = (pauseCur + 1) % 3;
-            if (d & (B_BACK | B_START)) st = FIGHT;
-            else if (d & B_OK) { if (pauseCur == 0) st = FIGHT; else if (pauseCur == 1) { toMenu(); flushGfx = true; } else quit = true; }
+            if (cmdPage >= 0) { // lista de golpes
+                int pages = std::max(1, ((int)moves.size() + 9) / 10);
+                if (d & (B_RIGHT | B_DOWN)) { cmdPage = (cmdPage + 1) % pages; menuSnd(0); }
+                if (d & (B_LEFT | B_UP)) { cmdPage = (cmdPage + pages - 1) % pages; menuSnd(0); }
+                if (d & (B_BACK | B_OK | B_START)) { cmdPage = -1; menuSnd(2); }
+                return false; }
+            if (d & B_UP) { pauseCur = (pauseCur + 4) % 5; menuSnd(0); }
+            if (d & B_DOWN) { pauseCur = (pauseCur + 1) % 5; menuSnd(0); }
+            if (d & (B_BACK | B_START)) { menuSnd(2); resume(); }
+            else if (d & B_OK) { menuSnd(1);
+                if (pauseCur == 0) resume();
+                else if (pauseCur == 1) { buildMoves(pauseWho); cmdPage = 0; }
+                else if (pauseCur == 2) { if (mixer) mixer->stopAll(); game.reset(); st = SELECT; phase = 0; pick[0] = pick[1] = -1; menuMus = 0; flushGfx = true; }
+                else if (pauseCur == 3) { toMenu(); flushGfx = true; }
+                else quit = true; }
         } else if (st == RESULT) {
             resultT++; if ((resultT > 120 && ((in.down[0] | in.down[1]) & (B_OK | B_START | B_BACK))) || resultT > 900) {
                 flushGfx = true;
@@ -179,8 +249,7 @@ struct App {
             if (st == FIGHT && mode == ARCADE) Text::draw(g, "ARCADE " + std::to_string(arcStep + 1) + "/" + std::to_string(arc.size()), W / 2, g.height() * (game->lb.ok && game->lb.LH > 240 ? 0.2 : 0.112), 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == SURVIVAL) Text::draw(g, tr("SURVIVAL  -  VITORIAS: ", "SURVIVAL  -  WINS: ") + std::to_string(survWins), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == TRAIN) Text::draw(g, tr("TREINO  (+: PAUSA)", "TRAINING  (+: PAUSE)"), W / 2, 62, 18, 0.5f, 1, 0.6f, 1, 1);
-            if (st == PAUSE) { g.rect(0, 0, W, H, 0, 0, 0, 0.6f); Text::draw(g, tr("PAUSADO", "PAUSED"), W / 2, H * 0.22, 64, 1, 0.9f, 0.2f, 1, 1);
-                const char* it[3] = {tr("RETOMAR", "RESUME"), tr("MENU PRINCIPAL", "MAIN MENU"), tr("SAIR PARA O HBMENU", "EXIT TO HBMENU")}; for (int i = 0; i < 3; i++) { bool s = i == pauseCur; Text::draw(g, it[i], W / 2, H * 0.40 + i * 70, 44, s ? 1.0f : 0.7f, s ? 0.85f : 0.7f, s ? 0.2f : 0.7f, 1, 1); if (s) g.rect(W / 2 - 280, H * 0.40 + i * 70 + 18, 14, 14, 1, 0.85f, 0.2f, 1); } }
+            if (st == PAUSE) drawPause(g);
             if (st == RESULT && game) { int wi = game->winner; auto& c = game->pl[wi].c; std::string nm = game->pl[wi].cd.displayName.empty() ? c.name : game->pl[wi].cd.displayName;
                 g.rect(0, 0, W, H, 0, 0, 0, 0.55f); g.rect(0, H * 0.18, W, H * 0.64, 0, 0, 0, 0.7f); g.rect(0, H * 0.18, W, 4, 0.9f, 0.1f, 0.15f, 1); g.rect(0, H * 0.82 - 4, W, 4, 0.9f, 0.1f, 0.15f, 1);
                 if (pick[wi] >= 0) portrait(g, pick[wi], W * 0.10, H * 0.26, H * 0.46);
