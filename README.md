@@ -1,102 +1,106 @@
 # Mugen-NX2
 
-Motor compatível com MUGEN, escrito em C++, para Nintendo Switch 2 (homebrew). Autor: MEGASLAVMAN.
+**English** | [Português](README.pt-BR.md)
 
-**Este repositório tem só o código.** Personagens, cenários, sons, músicas e artes não estão incluídos.
+A MUGEN-compatible engine written in C++ for Nintendo Switch 2 (homebrew). Author: MEGASLAVMAN.
 
-## Modos
+**This repository contains code only.** Characters, stages, sounds, music and artwork are not included.
 
-| Modo | Como funciona |
+The in-game text is in Portuguese.
+
+## Modes
+
+| Mode | How it works |
 |---|---|
-| Arcade | 7 adversários em sequência |
-| Survival | Um round por adversário; a vida que sobra passa adiante, com 30% de recuperação |
-| Versus | Jogador x jogador ou jogador x CPU |
-| Watch | CPU x CPU |
-| Treino | Boneco parado, com vida e barra recarregando |
-| Opções | Dificuldade, tempo, vida, rounds e volumes (salvas em `options.cfg`) |
+| Arcade | 7 opponents in a row |
+| Survival | One round per opponent; your remaining life carries over, plus 30% recovery |
+| Versus | Player vs player, or player vs CPU |
+| Watch | CPU vs CPU |
+| Training | Idle dummy, life and power bar refill |
+| Options | Difficulty, time, life, rounds and volume (saved to `options.cfg`) |
 
-## O que você precisa
+## Requirements
 
-- Um Switch 2 que já rode homebrew (hbmenu).
-- Seus próprios personagens, cenários e arquivos de `data/` (de um pacote MUGEN/Ikemen que você tenha).
+- A Switch 2 that already runs homebrew (hbmenu).
+- Your own characters, stages and `data/` files (from a MUGEN/Ikemen pack you have).
 
-## Instalação
+## Installation
 
-1. Compile o projeto (veja **Compilar**). O resultado é o `mugen_game.nro`.
-2. Renomeie para `Mugen-NX2.nro` e copie para `/switch/Mugen-NX2/` no cartão SD.
-3. Coloque ao lado as pastas `chars/`, `stages/`, `sound/` e `data/`.
-4. Abra o **Mugen-NX2** pelo hbmenu.
+1. Build the project (see **Building**). The output is `mugen_game.nro`.
+2. Rename it to `Mugen-NX2.nro` and copy it to `/switch/Mugen-NX2/` on the SD card.
+3. Put the `chars/`, `stages/`, `sound/` and `data/` folders next to it.
+4. Open **Mugen-NX2** from hbmenu.
 
-Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
+If you copy files over FTP, close the FTP server before launching the game.
 
-## Controles
+## Controls
 
 ### Menus
 
-| Botão | Ação |
+| Button | Action |
 |---|---|
-| Direcional ou analógico esquerdo | Escolher |
-| A | Confirmar |
-| B | Voltar |
-| L / R | Trocar a cor do personagem |
-| + | No Versus, com 2 controles: alternar o adversário entre CPU e jogador 2 |
+| D-pad or left stick | Move |
+| A | Confirm |
+| B | Back |
+| L / R | Change character color |
+| + | Versus with 2 controllers: switch the opponent between CPU and player 2 |
 
-### Luta
+### Fight
 
-| Switch 2 | Botão no MUGEN |
+| Switch 2 | MUGEN button |
 |---|---|
-| Direcional ou analógico esquerdo | Andar, pular, agachar |
+| D-pad or left stick | Walk, jump, crouch |
 | Y | a |
 | X | b |
 | R | c |
 | B | x |
 | A | y |
 | L | z |
-| - | start (dentro da luta) |
-| + | Pausa |
+| - | start (in-fight) |
+| + | Pause |
 
-Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás.
+Special moves follow each character's `.cmd` file. Hold back to guard.
 
-## Estrutura no cartão SD
+## SD card layout
 
 ```
 /switch/Mugen-NX2/
   Mugen-NX2.nro
-  chars/      uma pasta por personagem
-  stages/     arquivos .def e .sff dos cenários
-  sound/      músicas dos cenários (.mp3)
-  data/       fight.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
+  chars/      one folder per character
+  stages/     stage .def and .sff files
+  sound/      stage music (.mp3)
+  data/       fight.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
 ```
 
-## Adicionar personagens
+## Adding characters
 
-1. Copie a pasta do personagem para `chars/`, por exemplo `chars/Fulano/`.
-2. O ideal é o arquivo principal ter o mesmo nome da pasta (`Fulano/Fulano.def`). Sem ele, o jogo usa o primeiro `.def` que encontrar.
-3. Abra o jogo. Não é preciso editar o `select.def`.
+1. Copy the character's folder into `chars/`, for example `chars/Someone/`.
+2. Ideally the main file has the same name as the folder (`Someone/Someone.def`). Otherwise the game uses the first `.def` it finds.
+3. Open the game. There is no need to edit `select.def`.
 
-## Adicionar cenários
+## Adding stages
 
-Copie o `.def` e o `.sff` do cenário para `stages/`, mantendo os caminhos que o `.def` usa. Ele aparece na lista de cenários.
+Copy the stage's `.def` and `.sff` into `stages/`, keeping the paths the `.def` uses. It shows up in the stage list.
 
-## Limitações
+## Limitations
 
-- Sprites somente em **SFF v2** (MUGEN 1.0/1.1). Personagens e cenários antigos em SFF v1 não carregam.
-- Música somente em MP3.
-- É um motor próprio e ainda incompleto: alguns controllers do MUGEN são ignorados, e não há luta em equipe.
+- **SFF v2** sprites only (MUGEN 1.0/1.1). Older SFF v1 characters and stages do not load.
+- MP3 music only.
+- This is a custom engine and still incomplete: some MUGEN controllers are ignored, and there are no team fights.
 
-## Compilar
+## Troubleshooting
 
-Precisa do devkitPro e da libounce. Depois: `./build.sh`.
+- **A character is missing:** check that its folder has a `.def` and that its sprites are SFF v2. `log.txt`, in the game folder, lists skipped characters.
+- **A stage does not load:** the `.sff` must be v2 and located where the `.def` points.
+- **No music:** the file must be `.mp3`.
 
-`mkmenu.py` gera o `data/menu.sff` a partir das telas de um screenpack que você já tenha.
+## Building
 
-## Terceiros
+You need devkitPro and libounce. Then run `./build.sh`.
+
+`mkmenu.py` generates `data/menu.sff` from the screens of a screenpack you already have.
+
+## Third party
 
 - `source/minimp3.h`: [minimp3](https://github.com/lieff/minimp3), CC0.
-- `source/font_data.hpp`: atlas gerado a partir da fonte DejaVu Sans Bold.
-
-## Problemas comuns
-
-- **Personagem não aparece:** confira se há um `.def` dentro da pasta dele e se o sprite é SFF v2. O `log.txt`, na pasta do jogo, registra os personagens que foram pulados.
-- **Cenário não carrega:** o `.sff` precisa ser v2 e estar no caminho indicado pelo `.def`.
-- **Sem música:** o arquivo precisa ser `.mp3`.
+- `source/font_data.hpp`: atlas generated from the DejaVu Sans Bold font.
