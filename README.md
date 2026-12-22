@@ -125,9 +125,24 @@ MP3 only. Tracks loop automatically.
 
 ## Limitations
 
+This is a custom engine and still incomplete. What is missing:
+
+**Files**
 - **SFF v2** sprites only (MUGEN 1.0/1.1). Older SFF v1 characters and stages do not load.
 - MP3 music only.
-- This is a custom engine and still incomplete: some MUGEN controllers are ignored, and there are no team fights.
+- Ikemen GO scripts (ZSS and Lua) are not read.
+- The screenpack's lifebar and select screen are not used; the game has its own.
+
+**Effects and moves**
+- Ignored controllers: `AfterImage`, `AfterImageTime`, `BGPalFX`, `EnvColor`, `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `FallEnvShake`, `GameMakeAnim`, `MakeDust`, `StopSnd`, `ForceFeedback` and character `RemapPal`.
+- Some effects may look different from the original MUGEN.
+
+**Modes and content**
+- No team or co-op fights.
+- No online play.
+- No story, intros or endings (storyboards).
+- The victory quote is generic, not the character's own.
+- In-game text is in Portuguese only.
 
 ## Troubleshooting
 

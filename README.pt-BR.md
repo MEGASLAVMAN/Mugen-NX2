@@ -123,9 +123,24 @@ Somente MP3. As faixas repetem sozinhas.
 
 ## Limitações
 
+É um motor próprio e ainda incompleto. O que falta:
+
+**Arquivos**
 - Sprites somente em **SFF v2** (MUGEN 1.0/1.1). Personagens e cenários antigos em SFF v1 não carregam.
 - Música somente em MP3.
-- É um motor próprio e ainda incompleto: alguns controllers do MUGEN são ignorados, e não há luta em equipe.
+- Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
+- A barra de vida e a tela de seleção do screenpack não são usadas; o jogo tem as suas.
+
+**Efeitos e golpes**
+- Controllers ignorados: `AfterImage`, `AfterImageTime`, `BGPalFX`, `EnvColor`, `ScreenBound`, `Zoom`, `Width`, `Offset`, `SprPriority`, `HitOverride`, `ReversalDef`, `FallEnvShake`, `GameMakeAnim`, `MakeDust`, `StopSnd`, `ForceFeedback` e `RemapPal` no personagem.
+- Alguns efeitos podem aparecer diferentes do MUGEN original.
+
+**Modos e conteúdo**
+- Sem luta em equipe nem cooperativo.
+- Sem jogo online.
+- Sem histórias, aberturas e finais (storyboards).
+- A frase de vitória é genérica, não a de cada personagem.
+- Textos do jogo somente em português.
 
 ## Compilar
 
