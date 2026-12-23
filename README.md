@@ -145,7 +145,7 @@ This is a custom engine and still incomplete. What is missing:
 - The screenpack's select screen is not used; the game has its own. Guard and stun gauges of the lifebar are not drawn.
 
 **Effects and moves**
-- Ignored controllers: `ForceFeedback`.
+- `ForceFeedback` (vibration) is new and still needs testing on the console.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` and `MakeDust` are new and have not been compared with real MUGEN yet.
 - Some effects may look different from the original MUGEN.
 - Widescreen: fighters move within the central 4:3 area, and large 4:3 special backgrounds are stretched to the edges.

@@ -81,7 +81,7 @@ struct Char {
     int sprPri = 0; bool noBound = false; double pushF = 0, pushB = 0; struct Ovr { int state = 0, pairs = 0, stateno = -1, time = 0; } ovr[8]; // HitOverride
     int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko 32=nobg 64=nofg
     int rsG = -1, rsI = 0, rdG = -1, rdI = 0; // RemapPal de efeitos (paletas fora do grupo 1)
-    HitDef rv; double offX = 0, offY = 0; /* ReversalDef e Offset */ double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
+    HitDef rv; double offX = 0, offY = 0; /* ReversalDef e Offset */ bool ownClsn = false; double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
     std::map<std::string, Val> sizeOvr; // outros size.* dados na criacao do helper (size.head.pos etc.), lidos por const()
     double scaleX() const { return hsx != 0 ? hsx : cd->xscale; }
     double scaleY() const { return hsx != 0 || hsy != 0 ? (hsy != 0 ? hsy : cd->yscale) : cd->xscale; }
@@ -136,6 +136,7 @@ struct World {
     int bgT = 0, bgPer = 0; float bgAdd[3] = {0, 0, 0}, bgMul[3] = {1, 1, 1}, bgSin[3] = {0, 0, 0}; // bgpalfx
     void resetFx() { zoomOn = false; zoomS = 1; shakeT = pauseT = pauseMove = envT = bgT = 0; pauser = nullptr; pauseDark = false; }
     void shake(int t, int f, double a, double p) { if (t > 0) { shakeT = t; shakeFreq = f; shakeAmp = a; shakePh = p; } }
+    int rumbleT[2] = {0, 0}; float rumbleA[2] = {0, 0}; // ForceFeedback: tempo restante e forca por jogador
     std::vector<Char*> ch; int tick = 0; uint32_t rng = 12345; int roundstate = 2; double stageL = -250, stageR = 250, scrL = -160, scrR = 160, limL = -145, limR = 145; // scr = bordas da tela, lim = ate onde o lutador anda
     std::set<std::string> unknownTrig, unknownCtrl; const AirMap* fxAir = nullptr; void spawnFx(Char* owner, int no, double x, double y, int facing);
     std::vector<std::unique_ptr<Char>> pool; std::vector<Explod> explods; int explodSeq = 0;
@@ -723,7 +724,7 @@ inline void Char::exec(const Ctrl& c) {
         if (!findState(I("stateno", 0))) return; // estado inexistente (ex.: trava anti-copia do personagem): nao cria nada
         Char* h = W->spawnHelper(this); if (!h) return;
         h->helperId = I("id", 0); h->ownKey = I("keyctrl", 0);
-        h->hsx = P("size.xscale") ? D("size.xscale") : 0; h->hsy = P("size.yscale") ? D("size.yscale") : 0;
+        h->ownClsn = I("ownclsnscale", 0) != 0; h->hsx = P("size.xscale") ? D("size.xscale") : 0; h->hsy = P("size.yscale") ? D("size.yscale") : 0;
         h->sizeOvr = sizeOvr; // MUGEN: o helper herda as medidas de quem o criou e aceita trocar qualquer size.*
         for (const char* k : {"size.head.pos", "size.mid.pos"}) if (auto n = P(k)) { if (listAt(n, 0)) h->sizeOvr[std::string(k) + ".x"] = ev(listAt(n, 0)); if (listAt(n, 1)) h->sizeOvr[std::string(k) + ".y"] = ev(listAt(n, 1)); }
         for (const char* k : {"size.ground.back", "size.ground.front", "size.air.back", "size.air.front", "size.height", "size.proj.doscale", "size.shadowoffset"}) if (P(k)) h->sizeOvr[k] = ev(P(k));
@@ -825,8 +826,12 @@ inline void Char::exec(const Ctrl& c) {
         int rnd = I("random", 0); if (rnd > 0) { W->rng = W->rng * 1103515245u + 12345u; px += (int)((W->rng >> 16) % (unsigned)rnd) - rnd / 2; W->rng = W->rng * 1103515245u + 12345u; py += (int)((W->rng >> 16) % (unsigned)rnd) - rnd / 2; }
         size_t had = W->explods.size(); W->spawnFx(this, I("value", 0), x + px * facing, y + py, facing); if (W->explods.size() > had) W->explods.back().prio = I("under", 0) ? -5 : 5; return; }
     if (t == "zoom") { W->zoomOn = true; W->zoomS = P("scale") ? D("scale") : 1.0; W->zoomX = W->zoomY = 0; if (auto n = P("pos")) { W->zoomX = ev(listAt(n, 0)).d(); if (listAt(n, 1)) W->zoomY = ev(listAt(n, 1)).d(); } return; }
+    if (t == "forcefeedback") { // vibra o controle de quem executa (self = 0: o do adversario)
+        const int who = (I("self", 1) != 0 ? slot : 1 - slot) & 1; if (auto n = P("waveform")) if (symText(n) == "off") { W->rumbleT[who] = 0; return; }
+        double amp = 128; if (auto n = P("ampl")) amp = ev(listAt(n, 0)).d();
+        W->rumbleT[who] = std::max(0, std::min(600, I("time", 60))); W->rumbleA[who] = (float)(std::max(0.0, std::min(255.0, amp)) / 255.0); return; }
     static const char* ignored[] = {
-        "null", "forcefeedback", "displaytoclipboard",
+        "null", "displaytoclipboard",
         "appendtoclipboard", "clearclipboard", "dispositionmod", nullptr};
     for (int i = 0; ignored[i]; i++) if (t == ignored[i]) return;
     W->unknownCtrl.insert(t);
@@ -926,7 +931,8 @@ inline bool World::overlap(const Char& a, const Char& b, int& hitId, bool bAttac
     (void)hitId; const Anim* aa = a.curAnim(); const Anim* ba = b.curAnim(); if (!aa || !ba || aa->f.empty() || ba->f.empty()) return false;
     const AFrame& fa = aa->f[a.animFrame]; const AFrame& fb = ba->f[b.animFrame];
     auto tr = [](const Char& c, const Box& bx, int& l, int& t, int& r, int& bt) {
-        double s = c.hsx != 0 ? c.hsx : c.cd->xscale, sy = c.hsy != 0 ? c.hsy : c.cd->yscale; int x1 = (int)(bx.x1 * s), x2 = (int)(bx.x2 * s);
+        // MUGEN: o Clsn segue a escala do personagem dono da animacao, nao o size.xscale do Helper (salvo ownclsnscale)
+        double s = c.ownClsn && c.hsx != 0 ? c.hsx : c.cd->xscale, sy = c.ownClsn && c.hsy != 0 ? c.hsy : c.cd->yscale; int x1 = (int)(bx.x1 * s), x2 = (int)(bx.x2 * s);
         if (c.facing > 0) { l = (int)c.x + x1; r = (int)c.x + x2; } else { l = (int)c.x - x2; r = (int)c.x - x1; }
         t = (int)c.y + (int)(bx.y1 * sy); bt = (int)c.y + (int)(bx.y2 * sy); };
     for (auto& ba1 : fa.c1) for (auto& bb2 : (bAttack ? fb.c1 : fb.c2)) {
@@ -1025,7 +1031,7 @@ inline void World::cleanup() {
 }
 
 inline void World::step() {
-    tick++; zoomOn = false;
+    tick++; zoomOn = false; for (int i = 0; i < 2; i++) if (rumbleT[i] > 0) rumbleT[i]--;
     // pause/superpause: so quem pediu (e seus helpers) se move, e apenas durante o movetime
     bool paused = pauseT > 0; Char* mover = paused && pauseMove > 0 ? pauser : nullptr;
     if (paused) { pauseT--; if (pauseMove > 0) pauseMove--; }

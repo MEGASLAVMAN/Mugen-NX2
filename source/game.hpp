@@ -199,7 +199,8 @@ struct Game {
     }
     // decodifica as animacoes de tela cheia antes de precisar delas
     void warmLifebar(Gfx& g) {
-        if (!warmed) { warmed = true; lb.prewarm(g, "fight.anim"); lb.prewarm(g, "ko.anim");
+        if (!warmed) { warmed = true; lb.prewarm(g, "fight.anim"); lb.prewarm(g, "ko.anim"); lb.prewarm(g, "dko.anim"); lb.prewarm(g, "to.anim"); lb.prewarm(g, "round.final.anim");
+            for (int r = 1; r <= 5; r++) lb.prewarm(g, "round" + std::to_string(r) + ".anim"); // no carregamento, nao no meio da partida
             for (int i = 0; i < 2; i++) { int left = 250; // poses, andar e golpes basicos prontos antes da luta: sem travadas na primeira vez
                 for (auto& a : pl[i].cd.air) { if (a.first >= 1000 || left <= 0) break; for (auto& f : a.second.f) { int k = pl[i].sff.find(f.g, f.n); if (k >= 0 && left > 0) { g.prewarm(pl[i].sff, k); left--; } } } } }
         if (warmRound != roundNo) { warmRound = roundNo; lb.prewarm(g, roundKind() == 0 ? std::string("round.final.anim") : "round" + std::to_string(roundNo) + ".anim"); }

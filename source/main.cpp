@@ -63,6 +63,13 @@ int main(int argc, char** argv) {
     static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; // idioma inicial = o do console (options.cfg tem prioridade)
     if (R_SUCCEEDED(setInitialize())) { u64 code = 0; if (R_SUCCEEDED(setGetSystemLanguage(&code))) gOpts().lang = memcmp(&code, "pt", 2) != 0; setExit(); }
     app.init("sdmc:/switch/Mugen-NX2/", lg);
+    // vibracao (ForceFeedback dos personagens): portatil/jogador 1 e jogador 2
+    HidVibrationDeviceHandle vib[3][2]; bool vibOk[3];
+    vibOk[0] = R_SUCCEEDED(hidInitializeVibrationDevices(vib[0], 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld));
+    vibOk[1] = R_SUCCEEDED(hidInitializeVibrationDevices(vib[1], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual));
+    vibOk[2] = R_SUCCEEDED(hidInitializeVibrationDevices(vib[2], 2, HidNpadIdType_No2, HidNpadStyleTag_NpadJoyDual));
+    int lastTick = -1; float lastAmp[3] = {0, 0, 0};
+    auto rumble = [&](int d, float a) { if (!vibOk[d] || a == lastAmp[d]) return; lastAmp[d] = a; HidVibrationValue v[2]; for (int i = 0; i < 2; i++) { v[i].amp_low = a; v[i].freq_low = 160.0f; v[i].amp_high = a; v[i].freq_high = 320.0f; } hidSendVibrationValues(vib[d], v, 2); };
     u64 t0 = armGetSystemTick(); int frames = 0, slow = 0; u64 worst = 0, sumWork = 0;
     while (appletMainLoop() && !app.quit) {
         Input in; padUpdate(&pad2); in.pad2 = padIsNpadActive(&pad2, HidNpadIdType_No2) || (padGetStyleSet(&pad2) != 0);
@@ -73,8 +80,12 @@ int main(int argc, char** argv) {
         gfx.clear(0.0f, 0.0f, 0.0f); app.render(gfx);
         { u64 d = armGetSystemTick() - w0; sumWork += d; worst = std::max(worst, d); if (d > armGetSystemTickFreq() / 60) slow++; }
         eglSwapBuffers(dpy, surf);
+        { float a0 = 0, a1 = 0; // so vibra enquanto a luta anda (pausa e menus desligam)
+          if (app.game && app.game->w.tick != lastTick) { lastTick = app.game->w.tick; if (app.game->w.rumbleT[0] > 0) a0 = app.game->w.rumbleA[0]; if (app.game->w.rumbleT[1] > 0) a1 = app.game->w.rumbleA[1]; }
+          rumble(0, a0); rumble(1, a0); rumble(2, a1); }
         if (++frames == 600) { u64 t1 = armGetSystemTick(); if (lg) { double hz = armGetSystemTickFreq(); fprintf(lg, "600 quadros em %.2fs | trabalho medio %.1fms pior %.1fms | lentos %d | decodificados %d em %.0fms\n", (t1 - t0) / hz, sumWork * 1000.0 / hz / 600, worst * 1000.0 / hz, slow, gfx.misses, gfx.missTicks * 1000.0 / hz); fflush(lg); gfx.misses = 0; gfx.missTicks = 0; } t0 = t1; frames = 0; slow = 0; worst = sumWork = 0; }
     }
+    rumble(0, 0); rumble(1, 0); rumble(2, 0);
     g_audioRun = false; if (g_audioOk) { threadWaitForExit(&g_athr); threadClose(&g_athr); audoutStopAudioOut(); audoutExit(); }
     return 0;
 }

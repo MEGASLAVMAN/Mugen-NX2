@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.19
+- **EN:** `ForceFeedback` now vibrates the controller (needs testing on the console).
+- **PT-BR:** O `ForceFeedback` agora vibra o controle (precisa ser testado no console).
+
+## 1.18
+- **EN:** Round, KO and time over announcements are loaded with the match, to avoid a pause in the middle of the game.
+- **PT-BR:** Os anúncios de round, KO e tempo esgotado são carregados junto com a luta, para evitar uma parada no meio do jogo.
+
+## 1.17
+- **EN:** A Helper's `size.xscale`/`size.yscale` no longer shrinks its attack boxes (same rule as MUGEN). Fixes falling attacks that did no damage.
+- **PT-BR:** O `size.xscale`/`size.yscale` de um Helper não encolhe mais a área de dano (mesma regra do MUGEN). Corrige golpes que caem do céu e não davam dano.
+
 ## 1.16
 - **EN:** Upcoming frames of effects and attacks are decoded one per frame before they appear, to reduce stutter in special moves. The log now records frame work time and sprite decoding time.
 - **PT-BR:** Os próximos quadros de efeitos e golpes são decodificados um por vez antes de aparecerem, para reduzir engasgos nos especiais. O log agora registra o tempo de cada quadro e o tempo de decodificação dos sprites.

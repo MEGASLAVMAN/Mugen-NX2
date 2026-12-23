@@ -143,7 +143,7 @@ Somente MP3. As faixas repetem sozinhas.
 - A tela de seleção do screenpack não é usada; o jogo tem a sua. As barras de guarda e de atordoamento não são desenhadas.
 
 **Efeitos e golpes**
-- Controllers ignorados: `ForceFeedback`.
+- A vibração (`ForceFeedback`) é nova e ainda precisa ser testada no console.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` e `MakeDust` são novos e ainda não foram comparados com o MUGEN de verdade.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
 - Tela larga: os lutadores andam na área central 4:3, e os fundos grandes de especial feitos para 4:3 são esticados até as bordas.
