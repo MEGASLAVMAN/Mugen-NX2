@@ -31,7 +31,7 @@ struct HitDef {
     int fall = 0; double fallXvel = -1e9, fallYvel = -4.5; int fallRecover = 1, fallRecoverTime = 4; int fallDamage = 0;
     double yaccel = 0.35; int ctrltime = 0, gGuardCtrl = 0;
     int p1stateno = -1, p2stateno = -1; int p2facing = 0;
-    int numHits = 1; int id = 0, chainid = -1; int givePowerHit = 0, givePowerGuard = 0, getPowerHit = 0, getPowerGuard = 0;
+    int numHits = 1, hitAdd = 1 /* quanto soma no combo ("numhits") */; int id = 0, chainid = -1; int givePowerHit = 0, givePowerGuard = 0, getPowerHit = 0, getPowerGuard = 0;
     int hitsDone = 0; double guardDist = 0; int kill = 1, guardKill = 1;
     int esT = 0, esF = 60, fsT = 0, fsF = 60; double esA = -4, esP = 0, fsA = -4, fsP = 0; // envshake do golpe e da queda
 };
@@ -96,6 +96,7 @@ struct Char {
     void updateCommands();
     const CharData* scd = nullptr; int forcedNo = -1; // dono dos estados (golpe com p2stateno/targetstate)
     const StateDef* findState(int no) const { if (scd && no >= 0) { /* -1, -2, -3 sao sempre os do proprio personagem */ auto f = scd->states.find(no); if (f != scd->states.end() && (no == forcedNo || (no >= 200 && no < 5000))) return &f->second; } auto it = cd->states.find(no); if (it != cd->states.end()) return &it->second; if (scd && no >= 0) { auto f = scd->states.find(no); if (f != scd->states.end()) return &f->second; } return nullptr; }
+    bool inOtherState() const { if (!scd) return false; auto f = scd->states.find(stateno); return f != scd->states.end() && findState(stateno) == &f->second; }
     void changeStateFrom(const CharData* owner, int no) { if (owner && owner != cd && owner->states.count(no)) { scd = owner; forcedNo = no; } changeState(no); }
     bool enter(int no);
     void changeState(int no) { if (enter(no)) changed = true; }
@@ -657,7 +658,7 @@ inline void Char::exec(const Ctrl& c) {
         if (auto n = P("guard.velocity")) { h.gGuardVx = ev(listAt(n, 0)).d(); }
         h.fall = I("fall", 0); if (auto n = P("fall.xvel")) h.fallXvel = ev(n).d(); h.fallYvel = D("fall.yvel", -4.5); h.fallRecover = I("fall.recover", 1); h.fallRecoverTime = I("fall.recovertime", 4);
         h.yaccel = D("yaccel", 0.35); h.ctrltime = I("ground.cornerpush.veloff", 0); h.p2facing = I("p2facing", 0);
-        h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = 1; /* como no MUGEN: cada HitDef acerta uma vez; "numhits" so vale para o contador de combo (Numhits = 0 ainda acerta) */ h.id = I("id", 0); h.chainid = I("chainid", -1);
+        h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = 1; h.hitAdd = I("numhits", 1); /* como no MUGEN: cada HitDef acerta uma vez; "numhits" so vale para o contador de combo (Numhits = 0 ainda acerta) */ h.id = I("id", 0); h.chainid = I("chainid", -1);
         h.esT = I("envshake.time", 0); h.esF = I("envshake.freq", 60); h.esA = D("envshake.ampl", -4); h.esP = D("envshake.phase", 0);
         h.fsT = I("fall.envshake.time", 0); h.fsF = I("fall.envshake.freq", 60); h.fsA = D("fall.envshake.ampl", -4); h.fsP = D("fall.envshake.phase", 0);
         h.guardDist = D("guard.dist", 0); h.kill = I("kill", 1); h.guardKill = I("guard.kill", 1);
@@ -896,7 +897,7 @@ inline void Char::tick() {
     if (!isHelper && (stateno == 0 || stateno == 11 || stateno == 20 || stateno == 10 || stateno == 12 || stateno == 52 || stateno == 100)) { Char* e = enemy(); if (e && e->x != x) { int nf = e->x > x ? 1 : -1; if (nf != facing) { facing = nf; if (stateno != 52) vx = vx; } } }
     changed = false; if (!isHelper || ownKey) basicActions(); changed = false;
     // -3, -2, -1, depois estado atual
-    for (int blk = -3; blk <= -1; blk++) { if (isHelper && !(blk == -1 && ownKey)) continue; changed = false; runBlock(blk, false); }
+    for (int blk = -3; blk <= -1; blk++) { if (isHelper && !(blk == -1 && ownKey)) continue; if (blk == -3 && inOtherState()) continue; /* MUGEN: -3 nao roda com os estados de outro jogador */ changed = false; runBlock(blk, false); }
     for (int guard = 0; guard < 10; guard++) {
         changed = false; int before = stateno; (void)before;
         runBlock(stateno, true);
@@ -978,7 +979,7 @@ inline void World::resolveHits() {
               dmg = (int)lround(dmg * atk * a->atkMul / std::max(0.01, def * d->defMul)); }
             d->life = std::max((guard ? h.guardKill : h.kill) || d->life <= 0 ? 0 : 1, d->life - dmg);
             if (guard) d->koType = 4; else d->koType = (h.pairs & 0222) ? 3 : (h.pairs & 0700) ? 2 : (h.pairs & 070) ? 1 : 0;
-            if (!guard) { d->combo = d->movetype == MT_H && d->combo > 0 ? d->combo + 1 : 1; d->comboAge = 0; }
+            if (!guard) { d->combo = (d->movetype == MT_H ? d->combo : 0) + h.hitAdd; d->comboAge = 0; }
             d->gh = GetHit(); d->gh.damage = dmg; d->gh.animtype = h.animtype; d->gh.fsT = h.fsT; d->gh.fsF = h.fsF; d->gh.fsA = h.fsA; d->gh.fsP = h.fsP; if (!guard) shake(h.esT, h.esF, h.esA, h.esP); d->gh.groundtype = h.gType; d->gh.airtype = h.aType;
             d->gh.xvel = d->statetype == ST_A ? h.avx : h.gvx; d->gh.yvel = d->statetype == ST_A ? h.avy : h.gvy;
             if (guard) d->gh.xvel = h.gGuardVx != 0 ? h.gGuardVx : h.gvx * 0.7;
@@ -1001,7 +1002,7 @@ inline void World::resolveHits() {
             if (a->hd.hitsDone <= 1) { a->targets.clear(); if (a->root) a->root->targets.clear(); }
             a->targets.push_back(d); { Char* ro = a->root ? a->root : nullptr; if (ro) ro->targets.push_back(d); }
             a->sprPri = h.p1spr; d->sprPri = h.p2spr;
-            if (h.p2stateno >= 0) d->changeStateFrom(a->isProj && a->parent ? a->parent->cd : a->cd, target); else d->changeState(target); d->movetype = MT_H; d->changed = false;
+            if (h.p2stateno >= 0) d->changeStateFrom(a->isProj && a->parent ? a->parent->cd : a->cd, target); else { d->scd = nullptr; d->forcedNo = -1; /* golpe comum: volta aos estados do proprio personagem */ d->changeState(target); } d->movetype = MT_H; d->changed = false;
             { int hp = d->hitpause; d->hitpause = 0; for (int gd = 0; gd < 4; gd++) { d->changed = false; d->runBlock(d->stateno, true); if (!d->changed) break; } d->hitpause = hp; d->changed = false; }
             if (h.p1stateno >= 0) { a->changeState(h.p1stateno); a->changed = false; }
             break;

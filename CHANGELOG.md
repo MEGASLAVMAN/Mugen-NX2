@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.28
+- **EN:** The combo counter now adds each HitDef's `numhits`; state -3 no longer runs while a character uses another player's states (as in MUGEN), and a normal hit returns the target to its own states.
+- **PT-BR:** O contador de combo agora soma o `numhits` de cada HitDef; o estado -3 não roda mais enquanto o personagem usa os estados de outro jogador (como no MUGEN), e um golpe comum devolve o alvo aos próprios estados.
+
 ## 1.27
 - **EN:** Shorter wait on the VS screen: only the sprites needed at the start are preloaded; each later round's announcement loads when that round starts.
 - **PT-BR:** Menos espera na tela VS: só o que é preciso no começo é pré-carregado; o anúncio de cada round seguinte carrega quando o round começa.
