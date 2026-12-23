@@ -8,6 +8,16 @@ A MUGEN-compatible engine written in C++ for Nintendo Switch 2 (homebrew). Autho
 
 The in-game text is in Portuguese.
 
+## What's new (1.25 to 1.28)
+
+- **Combo counter (1.28):** adds each HitDef's `numhits`.
+- **Custom states (1.28):** state -3 no longer runs while a character uses another player's states (as in MUGEN), and a normal hit returns the target to its own states.
+- **Faster VS screen (1.27):** only what is needed at the start is preloaded; each later round's announcement loads when that round starts.
+- **Character fixes (1.26):** effects are no longer drawn far from the character; a HitDef with `numhits = 0` now hits; when a state is defined twice the first one is used; the attacker's negative states no longer run on the opponent.
+- **Widescreen (1.25):** scrolling backgrounds of specials now cover the whole screen.
+
+Full history: [CHANGELOG.md](CHANGELOG.md).
+
 ## Modes
 
 | Mode | How it works |

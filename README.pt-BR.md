@@ -6,6 +6,16 @@ Motor compatível com MUGEN, escrito em C++, para Nintendo Switch 2 (homebrew). 
 
 **Este repositório tem só o código.** Personagens, cenários, sons, músicas e artes não estão incluídos.
 
+## Novidades (1.25 a 1.28)
+
+- **Contador de combo (1.28):** soma o `numhits` de cada HitDef.
+- **Estados especiais (1.28):** o estado -3 não roda mais enquanto o personagem usa os estados de outro jogador (como no MUGEN), e um golpe comum devolve o alvo aos próprios estados.
+- **Tela VS mais rápida (1.27):** só o que é preciso no começo é pré-carregado; o anúncio de cada round seguinte carrega quando o round começa.
+- **Correções de personagem (1.26):** efeitos não são mais desenhados longe do personagem; HitDef com `numhits = 0` passa a acertar; quando um estado está repetido vale o primeiro; os estados negativos de quem ataca não rodam mais no adversário.
+- **Tela larga (1.25):** os fundos que rolam nos especiais agora cobrem a tela inteira.
+
+Histórico completo: [CHANGELOG.md](CHANGELOG.md).
+
 ## Modos
 
 | Modo | Como funciona |
