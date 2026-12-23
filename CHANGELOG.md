@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23
+- **EN:** MUGEN select screen (characters and stage) from `system.def`/`select.def`. Victory Screen fixes: font alignment, frame transparency and scale, stage music kept when the screen is off.
+- **PT-BR:** Tela de seleção do MUGEN (personagens e cenário) pelo `system.def`/`select.def`. Correções na tela de vitória: alinhamento das fontes, transparência e escala dos quadros, música da fase mantida quando a tela está desligada.
+
 ## 1.22
 - **EN:** The custom result screen was removed; the match now ends like in MUGEN. Optional `[Victory Screen]` from `system.def`.
 - **PT-BR:** A tela de resultado própria foi removida; a luta agora termina como no MUGEN. `[Victory Screen]` opcional pelo `system.def`.

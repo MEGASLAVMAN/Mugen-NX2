@@ -137,6 +137,7 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 - `data/select.def`: ordem dos personagens e cenários, o cenário de cada personagem (usado no Arcade) e `music=`. Pastas que não estiverem na lista entram no fim.
 - `data/system.def`: a tela VS mostrada enquanto a luta carrega (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). Um botão pula. Precisa de `system.def` e `system.sff` em `data/`.
 - Depois da luta o jogo segue direto, como no MUGEN. A `[Victory Screen]` só aparece com `enabled = 1`.
+- A tela de seleção de personagem e cenário segue `[Select Info]` e `[SelectBG]`: grade, cursores, retratos grandes, nomes e linha do cenário.
 
 ## Limitações
 
@@ -146,7 +147,6 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 - Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
 - Música somente em MP3 ou OGG Vorbis.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
-- A tela de seleção do screenpack não é usada; o jogo tem a sua. As barras de guarda e de atordoamento não são desenhadas.
 
 **Efeitos e golpes**
 - A vibração (`ForceFeedback`) é nova e ainda precisa ser testada no console.

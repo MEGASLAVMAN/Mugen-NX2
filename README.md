@@ -139,6 +139,7 @@ MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`
 - `data/select.def`: order of characters and stages, each character's stage (used in Arcade) and `music=`. Folders not listed are added at the end.
 - `data/system.def`: the versus screen shown while the match loads (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). A button skips it. It needs `system.def` and `system.sff` in `data/`.
 - After the match it goes straight on, as MUGEN does. `[Victory Screen]` is shown only with `enabled = 1`.
+- The character and stage select screen follows `[Select Info]` and `[SelectBG]`: grid, cursors, big portraits, names and stage line.
 
 ## Limitations
 
@@ -148,7 +149,6 @@ This is a custom engine and still incomplete. What is missing:
 - Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
 - Music in MP3 or OGG Vorbis only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
-- The screenpack's select screen is not used; the game has its own. Guard and stun gauges of the lifebar are not drawn.
 
 **Effects and moves**
 - `ForceFeedback` (vibration) is new and still needs testing on the console.
