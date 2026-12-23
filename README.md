@@ -148,6 +148,7 @@ This is a custom engine and still incomplete. What is missing:
 - Ignored controllers: `ForceFeedback`.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` and `MakeDust` are new and have not been compared with real MUGEN yet.
 - Some effects may look different from the original MUGEN.
+- Widescreen: fighters move within the central 4:3 area, and large 4:3 special backgrounds are stretched to the edges.
 
 **Modes and content**
 - No team or co-op fights.

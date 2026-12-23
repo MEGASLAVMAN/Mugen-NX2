@@ -146,6 +146,7 @@ Somente MP3. As faixas repetem sozinhas.
 - Controllers ignorados: `ForceFeedback`.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` e `MakeDust` são novos e ainda não foram comparados com o MUGEN de verdade.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
+- Tela larga: os lutadores andam na área central 4:3, e os fundos grandes de especial feitos para 4:3 são esticados até as bordas.
 
 **Modos e conteúdo**
 - Sem luta em equipe nem cooperativo.

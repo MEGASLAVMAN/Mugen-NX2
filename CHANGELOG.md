@@ -5,10 +5,16 @@
 ### English
 - Both analog sticks now work in menus and fights (menus only read the D-pad before)
 - Y and X now attack on characters whose normal moves use only a, b, c: Y = a, X = b, B = a, A = b, L = c; their x/y specials are on ZR/ZL. Characters with x/y normal attacks keep the standard layout
+- `PosSet` x and the `Pos`/`ScreenPos` x triggers are now relative to the screen, as in MUGEN (fixes a full-screen cutscene drawn off to one side)
+- Special-move backgrounds made for 4:3 are stretched to the edges of the wide screen
+- During cutscenes, both Y and X skip ("Press x to skip")
 
 ### Português
 - Os dois analógicos funcionam nos menus e na luta (antes os menus só liam os botões de direção)
 - Y e X agora atacam nos personagens cujos golpes normais usam só a, b, c: Y = a, X = b, B = a, A = b, L = c; os especiais de x/y ficam no ZR/ZL. Quem tem golpe normal em x/y continua no layout padrão
+- O x do `PosSet` e dos gatilhos `Pos`/`ScreenPos` agora conta a partir da tela, como no MUGEN (corrige cena em tela cheia deslocada para um lado)
+- Fundos de especial feitos para 4:3 são esticados até as bordas da tela larga
+- Nas cenas, Y ou X pulam ("Press x to skip")
 
 ## 1.14
 

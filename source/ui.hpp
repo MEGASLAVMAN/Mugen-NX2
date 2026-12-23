@@ -110,11 +110,12 @@ struct App {
             if (b == K_Y && t > 0) l.hasY = true; }
         l.three = !normal && (abc || !abcSuper); return l; // a/b/c como especiais (ex.: maga): fica no padrao
     }
-    static int padMap(int m, const Layout& l) {
+    static int padMap(int m, const Layout& l, bool cine = false) {
         if (m < 0) return m;
         bool zr = m & P_ZR, zl = m & P_ZL; int r = m & ~(P_ZR | P_ZL);
         if (l.three) { if (r & K_X) r = (r & ~K_X) | K_A; if (r & K_Y) r = (r & ~K_Y) | K_B; if (zr) r |= K_X; if (zl) r |= l.hasY ? K_Y : (K_A | K_B); }
         else { if (zr) r |= K_X | K_Y; if (zl) r |= K_A | K_B; }
+        if (l.three && cine && (m & (K_X | K_Y))) r |= K_X; // cenas com "Press x to skip": Y ou X pulam
         return r;
     }
     Layout lay[2];
@@ -280,7 +281,8 @@ struct App {
             if (--loadWait <= 0) { flushGfx = true; doLoad(); }
         } else if (st == FIGHT) {
             if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; cmdPage = -1; pauseWho = (in.down[0] & B_START) ? 0 : 1; if (mixer) mixer->pauseSfx(); menuSnd(1); }
-            else { game->update(padMap(in.fight[0], lay[0]), p2human && in.pad2 ? padMap(in.fight[1], lay[1]) : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
+            else { auto cine = [&](int i) { const Char& c = game->pl[i].c; return !c.ctrl && c.movetype == MT_I && c.stateno >= 900 && c.stateno < 5000; };
+                game->update(padMap(in.fight[0], lay[0], cine(0)), p2human && in.pad2 ? padMap(in.fight[1], lay[1], cine(1)) : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
         } else if (st == PAUSE) {
             unsigned d = in.down[0] | (p2human ? in.down[1] : 0);
             if (cmdPage >= 0) { // lista de golpes

@@ -294,7 +294,7 @@ inline Val Char::trig(const Node* n, int id) {
     case T_ANIMELEM: return Val::Int(animFrame + 1);
     case T_ANIMELEMTIME: { Val e = A(0); if (e.bad()) return e; return Val::Int(animT - curElemStart(e.n())); }
     case T_SELFANIMEXIST: case T_ANIMEXIST: { Val e = A(0); return boolV(cd->air.count(e.n())); }
-    case T_POS: return Val::Flt(axis() == 'y' ? y : x);
+    case T_POS: return Val::Flt(axis() == 'y' ? y : x - (W->scrL + W->scrR) / 2); // MUGEN: pos x conta do centro da tela
     case T_VEL: return Val::Flt(axis() == 'y' ? vy : vx);
     case T_FACING: return Val::Int(facing);
     case T_LIFE: return Val::Int(life);
@@ -392,7 +392,7 @@ inline Val Char::trig(const Node* n, int id) {
     case T_ISHELPER: return Val::Int(isHelper ? 1 : 0);
     case T_HITCOUNT: return Val::Int(hitCount);
     case T_UNIQHITCOUNT: return Val::Int(uniqHit);
-    case T_SCREENPOS: return Val::Flt(axis() == 'y' ? y : x);
+    case T_SCREENPOS: return Val::Flt(axis() == 'y' ? y : x - W->scrL);
     case T_PARENTDIST: case T_ROOTDIST: return Val::Int(0);
     case T_PROJHIT: case T_PROJCONTACT: case T_PROJGUARDED: return Val::Int(0);
     case T_TIMEMOD: case T_HITDEFATTR: return Val::Int(0);
@@ -606,7 +606,7 @@ inline void Char::exec(const Ctrl& c) {
     if (t == "velset") { if (P("x")) vx = D("x"); if (P("y")) vy = D("y"); return; }
     if (t == "veladd") { vx += D("x"); vy += D("y"); return; }
     if (t == "velmul") { if (P("x")) vx *= D("x"); if (P("y")) vy *= D("y"); return; }
-    if (t == "posset") { if (P("x")) x = D("x"); if (P("y")) y = D("y"); return; }
+    if (t == "posset") { if (P("x")) x = D("x") + (W->scrL + W->scrR) / 2; if (P("y")) y = D("y"); return; }
     if (t == "posadd") { x += D("x") * facing; y += D("y"); return; }
     if (t == "posfreeze") return;
     if (t == "turn") { facing = -facing; return; }
