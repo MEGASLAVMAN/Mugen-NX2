@@ -82,6 +82,7 @@ struct Char {
     int asp = 0; int rmG = -1, rmI = -1; bool noPush = false; int ctrans = 0; double calpha = 1; // assertspecial: 1=invisible 2=noshadow 4=intro 8=nobardisplay 16=noko 32=nobg 64=nofg
     int rsG = -1, rsI = 0, rdG = -1, rdI = 0; // RemapPal de efeitos (paletas fora do grupo 1)
     HitDef rv; double offX = 0, offY = 0; /* ReversalDef e Offset */ double hsx = 0, hsy = 0; // size.xscale/yscale pedidos pelo Helper (0 = os do personagem)
+    std::map<std::string, Val> sizeOvr; // outros size.* dados na criacao do helper (size.head.pos etc.), lidos por const()
     double scaleX() const { return hsx != 0 ? hsx : cd->xscale; }
     double scaleY() const { return hsx != 0 || hsy != 0 ? (hsy != 0 ? hsy : cd->yscale) : cd->xscale; }
     bool isProj = false; int pState = 0, pStateT = 0, pRemoveTime = -1, pHitAnim = -1, pRemAnim = -1, pCancelAnim = -1, pCool = 0, pMiss = 0; bool pHitFx = false, pRemove = true; double pvx = 0, pvy = 0, pax = 0, pay = 0, pmx = 1, pmy = 1, drawScale = 1;
@@ -117,7 +118,7 @@ struct Char {
     Char* enemy() const;
     Val trig(const Node* n, int id);
     Val evalBin(const Node* n);
-    double constD(const std::string& k, double d = 0) const { auto it = cd->consts.find(k); return it == cd->consts.end() ? d : it->second.d(); }
+    double constD(const std::string& k, double d = 0) const { auto o = sizeOvr.find(k); if (o != sizeOvr.end()) return o->second.d(); auto it = cd->consts.find(k); return it == cd->consts.end() ? d : it->second.d(); }
     int frontW() const { return (int)constD("size.ground.front", 10); }
     int curElemStart(int elem) const; // tempo acumulado no inicio do elemento (1-based)
 };
@@ -310,7 +311,7 @@ inline Val Char::trig(const Node* n, int id) {
     case T_FVAR: { Val i = A(0); int k = i.n(); return (k >= 0 && k < 40) ? Val::Flt(fvars[k]) : Val::Bad(); }
     case T_SYSVAR: { int k = A(0).n(); return (k >= 0 && k < 5) ? Val::Int(sysvars[k]) : Val::Bad(); }
     case T_SYSFVAR: { int k = A(0).n(); return (k >= 0 && k < 5) ? Val::Flt(sysfvars[k]) : Val::Bad(); }
-    case T_CONST: { std::string k = n->a.empty() ? "" : symText(n->a[0].get()); auto it = cd->consts.find(k); if (it != cd->consts.end()) return it->second;
+    case T_CONST: { std::string k = n->a.empty() ? "" : symText(n->a[0].get()); { auto o = sizeOvr.find(k); if (o != sizeOvr.end()) return o->second; } auto it = cd->consts.find(k); if (it != cd->consts.end()) return it->second;
         if (k == "data.life") return Val::Int(1000);
         if (k == "data.power") return Val::Int(3000);
         { static const std::map<std::string, double> D = {
@@ -723,6 +724,9 @@ inline void Char::exec(const Ctrl& c) {
         Char* h = W->spawnHelper(this); if (!h) return;
         h->helperId = I("id", 0); h->ownKey = I("keyctrl", 0);
         h->hsx = P("size.xscale") ? D("size.xscale") : 0; h->hsy = P("size.yscale") ? D("size.yscale") : 0;
+        h->sizeOvr = sizeOvr; // MUGEN: o helper herda as medidas de quem o criou e aceita trocar qualquer size.*
+        for (const char* k : {"size.head.pos", "size.mid.pos"}) if (auto n = P(k)) { if (listAt(n, 0)) h->sizeOvr[std::string(k) + ".x"] = ev(listAt(n, 0)); if (listAt(n, 1)) h->sizeOvr[std::string(k) + ".y"] = ev(listAt(n, 1)); }
+        for (const char* k : {"size.ground.back", "size.ground.front", "size.air.back", "size.air.front", "size.height", "size.proj.doscale", "size.shadowoffset"}) if (P(k)) h->sizeOvr[k] = ev(P(k));
         int face = I("facing", 1); std::string pt = P("postype") ? symText(P("postype")) : "p1"; if (pt.empty()) pt = "p1";
         double px = 0, py = 0; if (auto n = P("pos")) { px = ev(listAt(n, 0)).d(); if (listAt(n, 1)) py = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* e = r0->enemy();
@@ -858,7 +862,7 @@ inline void Char::basicActions() {
 }
 
 inline void Char::tickProj() {
-    asp = 0; ctrans = 0; calpha = 1; if (hitpause > 0) { hitpause--; return; } time++;
+    if (hitpause > 0) { hitpause--; return; } asp = 0; ctrans = 0; calpha = 1; time++;
     const Anim* an = curAnim(); double dur = 0; bool inf = false; if (an) { for (auto& fr : an->f) { if (fr.time < 0) inf = true; else dur += fr.time; } }
     if (pState == 0) {
         if (!an || an->f.empty()) { dead = true; return; }
@@ -876,7 +880,9 @@ inline void Char::tickProj() {
 
 inline void Char::tick() {
     if (isProj) { tickProj(); return; }
-    born = true; offX = offY = 0; asp = 0; noBound = false; pushF = pushB = 0; noPush = false; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
+    born = true; noBound = false; pushF = pushB = 0; noPush = false;
+    // na pausa do impacto o MUGEN mantem invisivel/transparencia/angulo; zerar aqui fazia ajudantes ocultos aparecerem como copias
+    if (hitpause <= 0) { offX = offY = 0; asp = 0; ctrans = 0; calpha = 1; drawAng = 0; drawSX = drawSY = 1; } if (pfxT > 0) { if (--pfxT == 0) { for (int i = 0; i < 3; i++) { pfxAdd[i] = 0; pfxMul[i] = 1; pfxSinA[i] = 0; } } }
     changed = false;
     updateCommands();
     if (hitshakeLeft > 0) hitshakeLeft--;

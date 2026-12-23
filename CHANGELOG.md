@@ -8,6 +8,7 @@
 - Fixed the − button doing nothing in fights
 - Fixed noise when many sounds play together (limiter) and audio buffers left behind after loading
 - Fixed a second copy of the character appearing on knockdown (`anim = F(...)` expressions)
+- Helpers now receive `size.*` values (fixes body-shaped copies in place of effects) and keep invisibility/transparency during hit pause
 - Move list shows attack / special / super with names
 - Basic animations are prepared before the fight, to reduce stutters; `-O3` build
 
@@ -17,6 +18,7 @@
 - Corrigido o botão − que não fazia nada na luta
 - Corrigido o ruído quando vários sons tocam juntos (limitador) e os buffers de áudio que ficavam para trás após carregamentos
 - Corrigida a segunda cópia do personagem que aparecia ao ser derrubado (expressões `anim = F(...)`)
+- Ajudantes agora recebem os valores `size.*` (corrige cópias do corpo no lugar de efeitos) e mantêm invisível/transparência na pausa do impacto
 - A lista de golpes mostra ataque / especial / super com o nome
 - Animações básicas preparadas antes da luta, para reduzir travadinhas; compilação `-O3`
 
