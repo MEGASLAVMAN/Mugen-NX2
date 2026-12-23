@@ -144,6 +144,7 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 É um motor próprio e ainda incompleto. O que falta:
 
 **Arquivos**
+- As barras de guarda e de atordoamento não são desenhadas.
 - Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
 - Música somente em MP3 ou OGG Vorbis.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.

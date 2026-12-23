@@ -146,6 +146,7 @@ MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`
 This is a custom engine and still incomplete. What is missing:
 
 **Files**
+- Guard and stun gauges of the lifebar are not drawn.
 - Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
 - Music in MP3 or OGG Vorbis only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
