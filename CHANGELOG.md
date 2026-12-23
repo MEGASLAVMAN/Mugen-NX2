@@ -6,6 +6,7 @@
 - Storyboards: logo, character intro/ending in Arcade, game over and end screen (converted `.mp3` next to the `.ogg`; create `data/nologo` to skip the logo)
 - New layout: attacks on Y/X/B/A, c on L, z on R, two-button specials on ZR (x+y) and ZL (a+b)
 - Fixed the − button doing nothing in fights
+- Both analog sticks now work in menus and fights (menus only read the D-pad before)
 - Fixed noise when many sounds play together (limiter) and audio buffers left behind after loading
 - Fixed a second copy of the character appearing on knockdown (`anim = F(...)` expressions)
 - Helpers now receive `size.*` values (fixes body-shaped copies in place of effects) and keep invisibility/transparency during hit pause
@@ -16,6 +17,7 @@
 - Storyboards: logo, abertura/final do personagem no Arcade, game over e tela final (`.mp3` convertido ao lado do `.ogg`; crie `data/nologo` para pular o logo)
 - Novos botões: ataques em Y/X/B/A, c no L, z no R, especiais de dois botões no ZR (x+y) e ZL (a+b)
 - Corrigido o botão − que não fazia nada na luta
+- Os dois analógicos funcionam nos menus e na luta (antes os menus só liam os botões de direção)
 - Corrigido o ruído quando vários sons tocam juntos (limitador) e os buffers de áudio que ficavam para trás após carregamentos
 - Corrigida a segunda cópia do personagem que aparecia ao ser derrubado (expressões `anim = F(...)`)
 - Ajudantes agora recebem os valores `size.*` (corrige cópias do corpo no lugar de efeitos) e mantêm invisível/transparência na pausa do impacto

@@ -17,14 +17,15 @@ static bool createWindow() {
 }
 
 static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
-    padUpdate(&pad); u64 d = padGetButtonsDown(&pad), h = padGetButtons(&pad); HidAnalogStickState ls = padGetStickPos(&pad, 0);
+    padUpdate(&pad); u64 d = padGetButtonsDown(&pad), h = padGetButtons(&pad);
     bool al = false, ar = false, au = false, ad = false;
-    if ((double)ls.x * ls.x + (double)ls.y * ls.y > 11000.0 * 11000.0) { double g = atan2((double)ls.y, (double)ls.x) * 180.0 / 3.14159265358979; // 8 direcoes iguais (45 graus cada)
-        ar = g > -67.5 && g < 67.5; au = g > 22.5 && g < 157.5; al = g > 112.5 || g < -112.5; ad = g > -157.5 && g < -22.5; }
+    for (int i = 0; i < 2; i++) { HidAnalogStickState st = padGetStickPos(&pad, i); // os dois analogicos (L e R) valem como direcional
+        if ((double)st.x * st.x + (double)st.y * st.y > 11000.0 * 11000.0) { double g = atan2((double)st.y, (double)st.x) * 180.0 / 3.14159265358979; // 8 direcoes iguais (45 graus cada)
+            ar = ar || (g > -67.5 && g < 67.5); au = au || (g > 22.5 && g < 157.5); al = al || g > 112.5 || g < -112.5; ad = ad || (g > -157.5 && g < -22.5); } }
     bool l = (h & HidNpadButton_Left) || al, r = (h & HidNpadButton_Right) || ar, u = (h & HidNpadButton_Up) || au, dn = (h & HidNpadButton_Down) || ad;
     held = (l ? B_LEFT : 0) | (r ? B_RIGHT : 0) | (u ? B_UP : 0) | (dn ? B_DOWN : 0);
-    down = 0; static unsigned prev[2] = {0, 0}; (void)prev;
-    if (d & HidNpadButton_Left) down |= B_LEFT; if (d & HidNpadButton_Right) down |= B_RIGHT; if (d & HidNpadButton_Up) down |= B_UP; if (d & HidNpadButton_Down) down |= B_DOWN;
+    static const PadState* who[2] = {nullptr, nullptr}; static unsigned prev[2] = {0, 0}; int n = (who[0] == &pad || !who[0]) ? 0 : 1; who[n] = &pad;
+    down = held & ~prev[n]; prev[n] = held; // menus: o analogico tambem conta como um toque
     if (d & HidNpadButton_A) down |= B_OK; if (d & HidNpadButton_B) down |= B_BACK; if (d & HidNpadButton_Plus) down |= B_START; if (d & HidNpadButton_L) down |= B_L; if (d & HidNpadButton_R) down |= B_R;
     // luta no padrao MUGEN/Ikemen de controle: ataques nos botoes Y X (x y) e B A (a b); L = c, R = z; especiais ZR = x+y e ZL = a+b; Minus = start do MUGEN
     int m = held & (B_LEFT | B_RIGHT | B_UP | B_DOWN) ? 0 : 0; fight = 0;
