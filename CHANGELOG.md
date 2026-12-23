@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26
+- **EN:** Character fixes found on both Shadows: effects no longer drawn far from the character (frame offsets now scale with the sprite); a HitDef with `numhits = 0` now hits; when a state is defined twice the first one is used (full ultimate cinematic); the attacker's negative states no longer run on the opponent during custom states.
+- **PT-BR:** Correções de personagem vistas nos dois Shadow: efeitos não são mais desenhados longe do personagem (o deslocamento do quadro agora acompanha a escala); HitDef com `numhits = 0` passa a acertar; quando um estado está repetido vale o primeiro (cena completa do ultimate); os estados negativos de quem ataca não rodam mais no adversário durante estados especiais.
+
 ## 1.25
 - **EN:** Scrolling screen-fixed backgrounds of specials now cover the whole widescreen (seen on Shadow).
 - **PT-BR:** Os fundos que rolam nos especiais agora cobrem a tela larga inteira (visto no Shadow).

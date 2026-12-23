@@ -95,7 +95,7 @@ struct Char {
     bool cmdMatch(const Cmd& cm) const;
     void updateCommands();
     const CharData* scd = nullptr; int forcedNo = -1; // dono dos estados (golpe com p2stateno/targetstate)
-    const StateDef* findState(int no) const { if (scd) { auto f = scd->states.find(no); if (f != scd->states.end() && (no == forcedNo || (no >= 200 && no < 5000))) return &f->second; } auto it = cd->states.find(no); if (it != cd->states.end()) return &it->second; if (scd) { auto f = scd->states.find(no); if (f != scd->states.end()) return &f->second; } return nullptr; }
+    const StateDef* findState(int no) const { if (scd && no >= 0) { /* -1, -2, -3 sao sempre os do proprio personagem */ auto f = scd->states.find(no); if (f != scd->states.end() && (no == forcedNo || (no >= 200 && no < 5000))) return &f->second; } auto it = cd->states.find(no); if (it != cd->states.end()) return &it->second; if (scd && no >= 0) { auto f = scd->states.find(no); if (f != scd->states.end()) return &f->second; } return nullptr; }
     void changeStateFrom(const CharData* owner, int no) { if (owner && owner != cd && owner->states.count(no)) { scd = owner; forcedNo = no; } changeState(no); }
     bool enter(int no);
     void changeState(int no) { if (enter(no)) changed = true; }
@@ -657,7 +657,7 @@ inline void Char::exec(const Ctrl& c) {
         if (auto n = P("guard.velocity")) { h.gGuardVx = ev(listAt(n, 0)).d(); }
         h.fall = I("fall", 0); if (auto n = P("fall.xvel")) h.fallXvel = ev(n).d(); h.fallYvel = D("fall.yvel", -4.5); h.fallRecover = I("fall.recover", 1); h.fallRecoverTime = I("fall.recovertime", 4);
         h.yaccel = D("yaccel", 0.35); h.ctrltime = I("ground.cornerpush.veloff", 0); h.p2facing = I("p2facing", 0);
-        h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = I("numhits", 1); h.id = I("id", 0); h.chainid = I("chainid", -1);
+        h.p1stateno = I("p1stateno", -1); h.p2stateno = I("p2stateno", -1); h.numHits = 1; /* como no MUGEN: cada HitDef acerta uma vez; "numhits" so vale para o contador de combo (Numhits = 0 ainda acerta) */ h.id = I("id", 0); h.chainid = I("chainid", -1);
         h.esT = I("envshake.time", 0); h.esF = I("envshake.freq", 60); h.esA = D("envshake.ampl", -4); h.esP = D("envshake.phase", 0);
         h.fsT = I("fall.envshake.time", 0); h.fsF = I("fall.envshake.freq", 60); h.fsA = D("fall.envshake.ampl", -4); h.fsP = D("fall.envshake.phase", 0);
         h.guardDist = D("guard.dist", 0); h.kill = I("kill", 1); h.guardKill = I("guard.kill", 1);
@@ -922,7 +922,7 @@ inline void Char::recordAfterImage() {
     if (aiT > 0) aiT--;
     const Anim* an = curAnim(); if (!an || an->f.empty() || (aiCount++ % aiGap) != 0) return;
     const AFrame& f = an->f[std::min<int>(animFrame, (int)an->f.size() - 1)];
-    aiHist.push_front({f.g, f.n, x + f.x * facing, y + f.y, drawScale * drawSX, drawScale * drawSY, drawAng * (facing < 0 ? -1 : 1), (facing < 0) != (f.flipH != 0)});
+    aiHist.push_front({f.g, f.n, x + f.x * scaleX() * drawScale * drawSX * facing, y + f.y * scaleY() * drawScale * drawSY, drawScale * drawSX, drawScale * drawSY, drawAng * (facing < 0 ? -1 : 1), (facing < 0) != (f.flipH != 0)});
     while ((int)aiHist.size() > aiLen) aiHist.pop_back();
 }
 

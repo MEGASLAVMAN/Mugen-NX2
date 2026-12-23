@@ -169,7 +169,9 @@ inline void loadStates(const std::string& text, StateMap& st, int& uidCounter, P
     for (auto& s : secs) {
         if (s.name.rfind("statedef", 0) == 0) {
             int no = atoi(s.name.c_str() + 8);
-            StateDef nd; nd.no = no; st[no] = std::move(nd); cur = &st[no];
+            // como no MUGEN: num estado repetido vale a PRIMEIRA definicao; os especiais (-1, -2, -3) de arquivos diferentes se somam
+            const bool had = st.count(no) != 0; if (had && no >= 0) { cur = nullptr; continue; }
+            if (!had) { StateDef nd; nd.no = no; st[no] = std::move(nd); } cur = &st[no];
             for (auto& kv : s.kv) { NP e = parseExpr(kv.second); if (e) cur->par[kv.first] = std::move(e); }
         } else if (s.name.rfind("state", 0) == 0 && cur) {
             Ctrl c; c.uid = uidCounter++;
@@ -261,13 +263,13 @@ inline bool loadChar(const std::string& defPath, CharData& cd, std::string* err 
     if (!cd.airFile.empty() && rd(cd.airFile, t)) cd.air = parseAir(t);
     if (!cmdf.empty() && rd(cmdf, t)) { loadCommands(t, cd.cmds); }
     if (!cnsf.empty() && rd(cnsf, t)) { addConsts(cd, t); }
-    // ordem: stcommon, st*, cns, cmd(estados -1)
-    // personagens antigos (WinMUGEN) usam o common1.cns do jogo: procura em data/ se nao houver na pasta do personagem
-    size_t ch = lower(cd.dir).rfind("chars/");
+    size_t ch = lower(cd.dir).rfind("chars/"); // personagens antigos (WinMUGEN) usam o common1.cns de data/
+    // prioridade do MUGEN: st, st0..st9, cns, cmd e por ultimo o stcommon (so completa o que falta)
+    std::set<std::string> done; // o mesmo arquivo citado em st e cns nao pode somar os estados negativos duas vezes
+    for (auto& f : stFiles) if (done.insert(lower(f)).second && rd(f, t)) loadStates(t, cd.states, cd.uidCount, ps);
+    if (!cnsf.empty() && done.insert(lower(cnsf)).second && rd(cnsf, t)) loadStates(t, cd.states, cd.uidCount, ps);
+    if (!cmdf.empty() && done.insert(lower(cmdf)).second && rd(cmdf, t)) loadStates(t, cd.states, cd.uidCount, ps);
     if (!stcommon.empty() && (rd(stcommon, t) || (ch != std::string::npos && (readFile(cd.dir.substr(0, ch) + "data/" + stcommon, t) || readFile(cd.dir.substr(0, ch) + "data/" + lower(stcommon), t))))) loadStates(t, cd.states, cd.uidCount, ps);
-    for (auto& f : stFiles) if (rd(f, t)) loadStates(t, cd.states, cd.uidCount, ps);
-    if (!cnsf.empty() && rd(cnsf, t)) loadStates(t, cd.states, cd.uidCount, ps);
-    if (!cmdf.empty() && rd(cmdf, t)) loadStates(t, cd.states, cd.uidCount, ps);
     return true;
 }
 

@@ -329,7 +329,8 @@ struct Game {
             if (c.asp & 1) return; const Anim* an = c.curAnim(); if (!an || an->f.empty()) return; const AFrame& f = an->f[std::min<int>(c.animFrame, an->f.size() - 1)];
             int k = sff.find(f.g, f.n); if (k < 0) return; double sc = S * c.scaleX() * c.drawScale, syc = S * c.scaleY() * c.drawScale;
             const Char& rr = c.root ? *c.root : c; int k1 = sff.remappedPal(k, c.rsG, c.rsI, c.rdG, c.rdI); k = k1 != k ? k1 : sff.remapped(k, rr.rmG, rr.rmI);
-            double px = cx + (c.x + c.offX * c.facing - cam + f.x * c.facing) * S, py = groundY + (c.y + c.offY + f.y) * S; double scx = sc * c.drawSX, scy = syc * c.drawSY;
+            /* o deslocamento do quadro encolhe/aumenta junto com o desenho, como no MUGEN */ const double ox = f.x * c.scaleX() * c.drawScale * c.drawSX, oy = f.y * c.scaleY() * c.drawScale * c.drawSY;
+            double px = cx + (c.x + c.offX * c.facing - cam + ox * c.facing) * S, py = groundY + (c.y + c.offY + oy) * S; double scx = sc * c.drawSX, scy = syc * c.drawSY;
             int tr; double al; airTrans(f.trans, tr, al);
             if (c.ctrans == 3) tr = 0; else if (c.ctrans) { tr = c.ctrans; al = c.calpha; }
             // rastro: copias antigas, da mais velha para a mais nova
@@ -350,7 +351,7 @@ struct Game {
             Char& c = pl[i].c; if (c.asp & 3) continue; const Anim* an = c.curAnim(); if (!an || an->f.empty()) continue; const AFrame& f = an->f[std::min<int>(c.animFrame, an->f.size() - 1)];
             int k = pl[i].sff.find(f.g, f.n); if (k < 0) continue; double sc = S * c.cd->xscale * c.drawScale, ys = std::fabs(st.shadowY);
             for (int q = 0; q < 3; q++) { g.fxMul[q] = 0; g.fxAdd[q] = 0; }
-            g.sprite(pl[i].sff, k, cx + (c.x - cam + f.x * c.facing) * S, groundY - (c.y + f.y) * ys * S, sc * c.drawSX, -sc * c.drawSY * ys, (c.facing < 0) != (f.flipH != 0), 0, std::min(1.0, st.shadowI / 255.0) * 0.7); g.fxReset();
+            g.sprite(pl[i].sff, k, cx + (c.x - cam + f.x * c.scaleX() * c.drawScale * c.drawSX * c.facing) * S, groundY - (c.y + f.y * c.scaleY() * c.drawScale * c.drawSY) * ys * S, sc * c.drawSX, -sc * c.drawSY * ys, (c.facing < 0) != (f.flipH != 0), 0, std::min(1.0, st.shadowI / 255.0) * 0.7); g.fxReset();
         }
         // ordem por sprpriority (personagens, helpers e explods juntos), como no MUGEN; ontop por cima de tudo
         struct It { int top, prio, seq; Char* c; Sff* sff; Explod* e; }; std::vector<It> ord; int seq = 0;
@@ -364,7 +365,7 @@ struct Game {
             if (e.rpG >= 0 && !e.fx) { int pi = sff.palByKey(e.rpG, e.rpI); if (pi >= 0) k |= (pi + 1) << 20; }
             else if (!e.fx && e.owner) { const Char* r = e.owner->root ? e.owner->root : e.owner; k = sff.remapped(k, r->rmG, r->rmI); }
             int tr; double fal; airTrans(f.trans, tr, fal); if (e.trans) { tr = e.trans; fal = 1.0; }
-            double px = cx + (e.x - (e.scr ? 160 : cam) + f.x * e.facing) * S, py = (e.scr ? 0 : groundY) + (e.y + f.y) * S;
+            double px = cx + (e.x - (e.scr ? 160 : cam) + f.x * e.sx * e.facing) * S, py = (e.scr ? 0 : groundY) + (e.y + f.y * e.sy) * S;
             Gfx& eg = e.scr && screenGfx ? *screenGfx : g; /* presas na tela: o Zoom nao amplia */ eg.rot = e.ang * 3.14159265 / 180.0 * (e.facing < 0 ? -1 : 1); double esx = S * e.sx; fillWide(eg, sff, k, S, px, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), e.scr && e.prio < 0); eg.sprite(sff, k, px, py, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), tr, e.alpha * fal); eg.fxReset(); g.fxReset();
         }
     }
