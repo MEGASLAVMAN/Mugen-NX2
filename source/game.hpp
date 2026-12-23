@@ -316,11 +316,11 @@ struct Game {
     }
     double spriteW(Sff& s, int k) { return s.spr[s.source(k)].w; }
     // Tela larga: fundos de especial feitos para 4:3 (320 de largura) que nao alcancam as bordas sao esticados na horizontal
-    static void fillWide(Gfx& g, const Sff& sff, int k, double S, double& px, double& sx, double sy, bool flip) {
+    static void fillWide(Gfx& g, const Sff& sff, int k, double S, double& px, double& sx, double sy, bool flip, bool backdrop = false) {
         k &= 0xFFFFF; if (k < 0 || k >= (int)sff.spr.size() || g.rot != 0) return; const SprNode& s = sff.spr[k];
         double W = g.width(), ax = std::fabs(sx), w = s.w * ax, h = s.h * std::fabs(sy); if (w < 315 * S || h < 150 * S) return;
         double L = px - (flip ? s.w - s.x : s.x) * ax, R = L + w;
-        if (L > W * 0.35 || R < W * 0.65) return; double nl = std::min(L, 0.0), nr = std::max(R, W); if (nl == L && nr == R) return;
+        if (L > W * (backdrop ? 0.5 : 0.35) || R < W * (backdrop ? 0.5 : 0.65)) return; /* fundo que rola: basta passar pelo meio */ double nl = std::min(L, 0.0), nr = std::max(R, W); if (nl == L && nr == R) return;
         double f = (nr - nl) / (R - L); sx *= f; px = nl + (px - L) * f;
     }
     Gfx* screenGfx = nullptr; // sem o Zoom: imagens presas na tela
@@ -365,7 +365,7 @@ struct Game {
             else if (!e.fx && e.owner) { const Char* r = e.owner->root ? e.owner->root : e.owner; k = sff.remapped(k, r->rmG, r->rmI); }
             int tr; double fal; airTrans(f.trans, tr, fal); if (e.trans) { tr = e.trans; fal = 1.0; }
             double px = cx + (e.x - (e.scr ? 160 : cam) + f.x * e.facing) * S, py = (e.scr ? 0 : groundY) + (e.y + f.y) * S;
-            Gfx& eg = e.scr && screenGfx ? *screenGfx : g; /* presas na tela: o Zoom nao amplia */ eg.rot = e.ang * 3.14159265 / 180.0 * (e.facing < 0 ? -1 : 1); double esx = S * e.sx; fillWide(eg, sff, k, S, px, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0)); eg.sprite(sff, k, px, py, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), tr, e.alpha * fal); eg.fxReset(); g.fxReset();
+            Gfx& eg = e.scr && screenGfx ? *screenGfx : g; /* presas na tela: o Zoom nao amplia */ eg.rot = e.ang * 3.14159265 / 180.0 * (e.facing < 0 ? -1 : 1); double esx = S * e.sx; fillWide(eg, sff, k, S, px, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), e.scr && e.prio < 0); eg.sprite(sff, k, px, py, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), tr, e.alpha * fal); eg.fxReset(); g.fxReset();
         }
     }
 };

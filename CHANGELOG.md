@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.25
+- **EN:** Scrolling screen-fixed backgrounds of specials now cover the whole widescreen (seen on Shadow).
+- **PT-BR:** Os fundos que rolam nos especiais agora cobrem a tela larga inteira (visto no Shadow).
+
 ## 1.24
 - **EN:** Team fights in Turns mode (2 to 4 per side). Fixes: victory portrait drifting after the first match; screen-fixed effects no longer enlarged by `Zoom` (planet scene and cut-ins); old loading text no longer flashes before the VS screen; curly apostrophes and quotes in character texts.
 - **PT-BR:** Luta em equipe no modo Turns (2 a 4 por lado). Correções: retrato da vitória saindo do lugar depois da primeira luta; efeitos presos na tela não são mais ampliados pelo `Zoom` (cena do planeta e cortes com o rosto); o "carregando" antigo não pisca mais antes da tela VS; apóstrofos e aspas curvas nos textos dos personagens.
