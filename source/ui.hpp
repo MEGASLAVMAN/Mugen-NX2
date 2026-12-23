@@ -69,11 +69,12 @@ struct App {
     void saveOpts() { FILE* f = fopen((base + "options.cfg").c_str(), "w"); if (!f) return; Opts& o = gOpts(); fprintf(f, "diff=%d\nsecs=%d\nlife=%d\nrounds=%d\nsfx=%d\nmusic=%d\nlang=%d\n", o.diff, o.secs, o.lifePct, o.rounds, o.sfx, o.music, o.lang); fclose(f); }
     void loadOpts() { std::string t; if (!readFile(base + "options.cfg", t)) return; Opts& o = gOpts(); size_t p = 0; while (p < t.size()) { size_t e = t.find('\n', p); if (e == std::string::npos) e = t.size(); std::string ln = t.substr(p, e - p); p = e + 1; size_t q = ln.find('='); if (q == std::string::npos) continue; std::string k = ln.substr(0, q); int v = atoi(ln.c_str() + q + 1);
             if (k == "diff") o.diff = std::max(1, std::min(8, v)); else if (k == "secs") o.secs = std::max(0, std::min(99, v)); else if (k == "life") o.lifePct = std::max(25, std::min(300, v)); else if (k == "rounds") o.rounds = std::max(1, std::min(3, v)); else if (k == "sfx") o.sfx = std::max(0, std::min(100, v)); else if (k == "music") o.music = std::max(0, std::min(100, v)); else if (k == "lang") o.lang = v != 0; } }
-    void menuMusic() { // musicas do pacote: menu.mp3, select.mp3 e win.mp3
+    void menuMusic() { // musicas do pacote: menu, select e win (.mp3 ou .ogg)
         if (!mixer) return; int want = st == RESULT ? 3 : (st == SELECT || st == STAGE ? 2 : 1); if (menuMus == want) return; menuMus = want;
         auto has = [](const std::string& p) { struct stat sb; return stat(p.c_str(), &sb) == 0; };
-        std::string p = Game::dataDir() + (want == 3 ? "win.mp3" : want == 2 ? "select.mp3" : "menu.mp3");
-        if (!has(p)) { if (want == 3) return; p = Game::dataDir() + "menu.mp3"; if (!has(p)) return; }
+        auto pick = [&](const char* n) { std::string a = Game::dataDir() + n + ".mp3", b = Game::dataDir() + n + ".ogg"; return has(a) ? a : has(b) ? b : std::string(); };
+        std::string p = pick(want == 3 ? "win" : want == 2 ? "select" : "menu");
+        if (p.empty()) { if (want == 3) return; p = pick("menu"); if (p.empty()) return; }
         mixer->playMusic(p, want != 3); } // vitoria toca uma vez (system.def: victory.bgm.loop = 0)
     // ---- pausa no estilo do Ikemen: luta congelada, caixa com cursor, sons do system.snd
     struct Move { std::string name; std::vector<CmdElem> seq; int target; };

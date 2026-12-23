@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20
+- **EN:** OGG Vorbis music is now supported (stages, menus and storyboards).
+- **PT-BR:** Agora o motor toca música OGG Vorbis (cenários, menus e storyboards).
+
 ## 1.19
 - **EN:** `ForceFeedback` now vibrates the controller (needs testing on the console).
 - **PT-BR:** O `ForceFeedback` agora vibra o controle (precisa ser testado no console).

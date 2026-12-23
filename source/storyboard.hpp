@@ -69,7 +69,8 @@ struct Story {
     void startMusic(Mixer* mx) {
         const Scene& s = scenes[cur]; if (!mx || !s.hasBgm) return;
         std::string p = findFileCI(dir, s.bgm);
-        if (s.bgm.size() > 4 && lower(s.bgm.substr(s.bgm.size() - 4)) != ".mp3") p = findFileCI(dir, s.bgm.substr(0, s.bgm.size() - 4) + ".mp3"); // so tocamos MP3
+        if (s.bgm.size() > 4) { std::string ext = lower(s.bgm.substr(s.bgm.size() - 4)), stem = s.bgm.substr(0, s.bgm.size() - 4); // tocamos MP3 e OGG
+            if (ext != ".mp3" && ext != ".ogg") p.clear(); if (p.empty()) p = findFileCI(dir, stem + ".mp3"); if (p.empty()) p = findFileCI(dir, stem + ".ogg"); }
         if (p.empty()) mx->stopMusic(); else mx->playMusic(p, s.bgmLoop);
     }
     // um quadro; false quando terminou

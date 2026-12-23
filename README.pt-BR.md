@@ -87,7 +87,7 @@ O `.def` do cenário define as camadas do fundo e a música.
 
 **3. A luta.** O jogo avança um passo a cada atualização da tela. Há uma intro curta (no máximo uns 5 segundos) e depois você assume o controle. A CPU segue a dificuldade escolhida em Opções.
 
-**4. Imagem e som.** O desenho usa OpenGL ES 3. Os efeitos sonoros e a música MP3 são misturados em uma thread separada.
+**4. Imagem e som.** O desenho usa OpenGL ES 3. Os efeitos sonoros e a música MP3/OGG são misturados em uma thread separada.
 
 **O código** (`source/`): `data.hpp` lê os arquivos, `expr.hpp` calcula os triggers do MUGEN, `fight.hpp` executa os estados, `game.hpp` cuida dos rounds e da câmera, `ui.hpp` dos menus, `gfx_*.hpp` do desenho, `sff.hpp` dos sprites, `snd.hpp` do áudio e `main.cpp` da parte do Switch.
 
@@ -98,7 +98,7 @@ O `.def` do cenário define as camadas do fundo e a música.
   Mugen-NX2.nro
   chars/      uma pasta por personagem
   stages/     arquivos .def e .sff dos cenários
-  sound/      músicas dos cenários (.mp3)
+  sound/      músicas dos cenários (.mp3 ou .ogg)
   data/       Lifebar/ (barra usada pelo system.def), fight.def, fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (opcional)
 ```
 
@@ -128,7 +128,7 @@ O caminho é contado a partir de `/switch/Mugen-NX2/`.
 
 **Música do menu:** substitua `data/menu.mp3`, mantendo o nome.
 
-Somente MP3. As faixas repetem sozinhas.
+MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem ser `.ogg`.
 
 **Barra de luta, narrador e sons:** a barra é lida do próprio pacote (`data/Lifebar/fight.def` ou `data/fight.def`): vida e faixa de dano, barra de poder, retratos, nomes, tempo, contador de combo, marcas de vitória, animações de round e K.O., tempos da introdução e voz do narrador. Os sons de golpe vêm do `common.snd` dela e as vozes do `.snd` de cada personagem, como no MUGEN.
 
@@ -138,7 +138,7 @@ Somente MP3. As faixas repetem sozinhas.
 
 **Arquivos**
 - Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
-- Música somente em MP3.
+- Música somente em MP3 ou OGG Vorbis.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
 - A tela de seleção do screenpack não é usada; o jogo tem a sua. As barras de guarda e de atordoamento não são desenhadas.
 
@@ -151,7 +151,7 @@ Somente MP3. As faixas repetem sozinhas.
 **Modos e conteúdo**
 - Sem luta em equipe nem cooperativo.
 - Sem jogo online.
-- Os storyboards tocam no Arcade (abertura/final do personagem, game over), mas nenhum personagem do pacote Isekai Battle tem os próprios. Só música em MP3.
+- Os storyboards tocam no Arcade (abertura/final do personagem, game over), mas nenhum personagem do pacote Isekai Battle tem os próprios. Só música em MP3 ou OGG.
 
 ## Compilar
 
@@ -162,6 +162,7 @@ Precisa do devkitPro e da libounce. Depois: `./build.sh`.
 ## Terceiros
 
 - `source/minimp3.h`: [minimp3](https://github.com/lieff/minimp3), CC0.
+- `source/stb_vorbis.inc`: [stb_vorbis](https://github.com/nothings/stb), domínio público / MIT.
 - `source/font_data.hpp`: atlas gerado a partir da fonte DejaVu Sans Bold.
 
 ## Problemas comuns
@@ -169,4 +170,4 @@ Precisa do devkitPro e da libounce. Depois: `./build.sh`.
 - **Personagem não aparece:** confira se há um `.def` e um `.sff` válido dentro da pasta dele. O `log.txt`, na pasta do jogo, registra os personagens que foram pulados.
 - **Personagem antigo não reage a golpes ou fica parado:** coloque o `common1.cns` do MUGEN na pasta `data/`.
 - **Cenário não carrega:** o `.sff` precisa ser v2 e estar no caminho indicado pelo `.def`.
-- **Sem música:** o arquivo precisa ser `.mp3`.
+- **Sem música:** o arquivo precisa ser `.mp3` ou `.ogg`.

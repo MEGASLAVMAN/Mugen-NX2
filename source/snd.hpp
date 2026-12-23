@@ -12,6 +12,12 @@
 #include <vector>
 #define MINIMP3_IMPLEMENTATION
 #include "minimp3.h"
+#define STB_VORBIS_NO_STDIO
+#define STB_VORBIS_NO_PUSHDATA_API
+#include "stb_vorbis.inc" // OGG Vorbis (nothings/stb, dominio publico / MIT)
+#undef L // o stb_vorbis deixa estas macros soltas
+#undef C
+#undef R
 namespace mgn {
 struct Clip { std::vector<int16_t> pcm; int ch = 1, rate = 22050; size_t frames() const { return ch ? pcm.size() / ch : 0; } };
 struct SndBank {
@@ -55,16 +61,22 @@ struct SndBank {
 };
 struct Mixer {
     struct Voice { std::shared_ptr<Clip> c; double pos = 0; float vol = 1; int chan = -1; };
-    // musica de fundo (MP3 em streaming, em loop)
+    // musica de fundo (MP3 ou OGG em streaming, em loop)
+    stb_vorbis* ogg = nullptr; // aberto sobre mdat quando a musica e OGG
+    void closeOgg() { if (ogg) { stb_vorbis_close(ogg); ogg = nullptr; } }
     std::vector<uint8_t> mdat; size_t mpos = 0; mp3dec_t mdec; bool mon = false; int mrate = 44100; std::vector<int16_t> mq; size_t mqi = 0; double mfrac = 0; float mvol = 0.55f;
     bool mloop = true;
     void playMusic(const std::string& path, bool loop = true) {
         std::vector<uint8_t> d; FILE* f = fopen(path.c_str(), "rb"); if (!f) return; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
         if (n > 0) { d.resize(n); if (fread(d.data(), 1, n, f) != (size_t)n) d.clear(); } fclose(f); if (d.empty()) return;
-        std::lock_guard<std::mutex> l(m); mdat.swap(d); mpos = 0; mp3dec_init(&mdec); mq.clear(); mqi = 0; mfrac = 0; mon = true; mloop = loop;
+        std::lock_guard<std::mutex> l(m); closeOgg(); mdat.swap(d); mpos = 0; mp3dec_init(&mdec); mq.clear(); mqi = 0; mfrac = 0; mon = true; mloop = loop;
+        if (mdat.size() > 4 && !memcmp(mdat.data(), "OggS", 4)) { int err = 0; ogg = stb_vorbis_open_memory(mdat.data(), (int)mdat.size(), &err, nullptr); if (ogg) mrate = (int)stb_vorbis_get_info(ogg).sample_rate; else mon = false; }
     }
-    void stopMusic() { std::lock_guard<std::mutex> l(m); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
+    void stopMusic() { std::lock_guard<std::mutex> l(m); closeOgg(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     bool musicFill() { // decodifica mais um quadro para mq (estereo, taxa original)
+        if (ogg) { short pcm[2048]; int s = stb_vorbis_get_samples_short_interleaved(ogg, 2, pcm, 2048);
+            if (s <= 0 && mloop) { stb_vorbis_seek_start(ogg); s = stb_vorbis_get_samples_short_interleaved(ogg, 2, pcm, 2048); }
+            if (s <= 0) return false; if (mqi > 65536) { mq.erase(mq.begin(), mq.begin() + mqi); mqi = 0; } mq.insert(mq.end(), pcm, pcm + s * 2); return true; }
         for (int tries = 0; tries < 8; tries++) {
             if (mpos >= mdat.size()) { if (!mloop) return false; mpos = 0; mp3dec_init(&mdec); }
             mp3dec_frame_info_t info; short pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
@@ -87,7 +99,7 @@ struct Mixer {
     void pauseSfx() { std::lock_guard<std::mutex> l(m); for (auto& x : v) held.push_back(x); v.clear(); }
     void resumeSfx() { std::lock_guard<std::mutex> l(m); for (auto& x : held) v.push_back(x); held.clear(); }
     void stopSfx() { std::lock_guard<std::mutex> l(m); held.clear(); v.clear(); } // para vozes/efeitos, mantem a musica
-    void stopAll() { std::lock_guard<std::mutex> l(m); held.clear(); v.clear(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
+    void stopAll() { std::lock_guard<std::mutex> l(m); held.clear(); v.clear(); closeOgg(); mon = false; mdat.clear(); mq.clear(); mqi = 0; }
     // gera n quadros estereo intercalados (int16)
     void mix(int16_t* out, int n) {
         std::vector<int> acc(n * 2, 0); std::lock_guard<std::mutex> l(m);

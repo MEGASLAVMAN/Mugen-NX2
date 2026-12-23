@@ -89,7 +89,7 @@ The stage `.def` sets the background layers and the music.
 
 **3. The fight.** Runs one game tick per screen refresh. A short intro (at most about 5 seconds) is followed by control of the fighters. The CPU opponent follows the difficulty set in Options.
 
-**4. Picture and sound.** Drawing uses OpenGL ES 3. Sound effects and MP3 music are mixed on a separate thread.
+**4. Picture and sound.** Drawing uses OpenGL ES 3. Sound effects and MP3/OGG music are mixed on a separate thread.
 
 **The code** (`source/`): `data.hpp` reads the files, `expr.hpp` evaluates MUGEN triggers, `fight.hpp` runs the states, `game.hpp` handles rounds and the camera, `ui.hpp` the menus, `gfx_*.hpp` the drawing, `sff.hpp` the sprites, `snd.hpp` the audio and `main.cpp` the Switch side.
 
@@ -100,7 +100,7 @@ The stage `.def` sets the background layers and the music.
   Mugen-NX2.nro
   chars/      one folder per character
   stages/     stage .def and .sff files
-  sound/      stage music (.mp3)
+  sound/      stage music (.mp3 or .ogg)
   data/       Lifebar/ (lifebar used by system.def), fight.def, fight.snd, common.snd, fightfx.sff, fightfx.air, menu.mp3, menu.sff (optional)
 ```
 
@@ -132,7 +132,7 @@ The path is relative to `/switch/Mugen-NX2/`.
 
 **Lifebar, announcer and sounds:** the lifebar is read from the pack (`data/Lifebar/fight.def`, or `data/fight.def`): life and damage bars, power gauge, portraits, names, timer, combo counter, win icons, round/KO animations, intro timings and announcer voice. Hit sounds come from its `common.snd` and voices from each character's own `.snd`, as in MUGEN.
 
-MP3 only. Tracks loop automatically.
+MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`.
 
 ## Limitations
 
@@ -140,7 +140,7 @@ This is a custom engine and still incomplete. What is missing:
 
 **Files**
 - Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
-- MP3 music only.
+- Music in MP3 or OGG Vorbis only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
 - The screenpack's select screen is not used; the game has its own. Guard and stun gauges of the lifebar are not drawn.
 
@@ -153,14 +153,14 @@ This is a custom engine and still incomplete. What is missing:
 **Modes and content**
 - No team or co-op fights.
 - No online play.
-- Storyboards play in Arcade (character intro/ending, game over), but no character in the Isekai Battle pack ships its own. MP3 music only.
+- Storyboards play in Arcade (character intro/ending, game over), but no character in the Isekai Battle pack ships its own. Music in MP3 or OGG only.
 
 ## Troubleshooting
 
 - **A character is missing:** check that its folder has a `.def` and a valid `.sff`. `log.txt`, in the game folder, lists skipped characters.
 - **An old character does not react to hits or stays still:** add MUGEN's `common1.cns` to the `data/` folder.
 - **A stage does not load:** the `.sff` must be v2 and located where the `.def` points.
-- **No music:** the file must be `.mp3`.
+- **No music:** the file must be `.mp3` or `.ogg`.
 
 ## Building
 
@@ -171,4 +171,5 @@ You need devkitPro and libounce. Then run `./build.sh`.
 ## Third party
 
 - `source/minimp3.h`: [minimp3](https://github.com/lieff/minimp3), CC0.
+- `source/stb_vorbis.inc`: [stb_vorbis](https://github.com/nothings/stb), public domain / MIT.
 - `source/font_data.hpp`: atlas generated from the DejaVu Sans Bold font.

@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     if (!createWindow()) { if (lg) fprintf(lg, "janela falhou\n"); return 1; }
     if (lg) fprintf(lg, "GL: %s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
     GlesGfx gfx; gfx.init(1280, 720, lg);
-    if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) { g_mixer.outRate = audoutGetSampleRate(); if (g_mixer.outRate < 8000) g_mixer.outRate = 48000; g_audioOk = R_SUCCEEDED(threadCreate(&g_athr, audioThread, NULL, NULL, 0x10000, 0x2B, -2)) && R_SUCCEEDED(threadStart(&g_athr)); }
+    if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) { g_mixer.outRate = audoutGetSampleRate(); if (g_mixer.outRate < 8000) g_mixer.outRate = 48000; g_audioOk = R_SUCCEEDED(threadCreate(&g_athr, audioThread, NULL, NULL, 0x40000, 0x2B, -2)) && R_SUCCEEDED(threadStart(&g_athr)); }
     if (lg) fprintf(lg, "audio: %d (%d Hz)\n", (int)g_audioOk, g_mixer.outRate);
     static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; // idioma inicial = o do console (options.cfg tem prioridade)
     if (R_SUCCEEDED(setInitialize())) { u64 code = 0; if (R_SUCCEEDED(setGetSystemLanguage(&code))) gOpts().lang = memcmp(&code, "pt", 2) != 0; setExit(); }
