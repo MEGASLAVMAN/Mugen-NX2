@@ -14,6 +14,7 @@ Motor compatível com MUGEN, escrito em C++, para Nintendo Switch 2 (homebrew). 
 | Survival | Um round por adversário; a vida que sobra passa adiante, com 30% de recuperação |
 | Versus | Jogador x jogador ou jogador x CPU |
 | Watch | CPU x CPU |
+| Equipe (Turns) | No Arcade, Versus e Watch: cada lado escolhe de 2 a 4 lutadores, que lutam um por vez; quem vence continua com a vida que sobrou |
 | Treino | Boneco parado, com vida e barra recarregando |
 | Opções | Dificuldade, tempo, vida, rounds e volumes (salvas em `options.cfg`) |
 
@@ -144,7 +145,6 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 É um motor próprio e ainda incompleto. O que falta:
 
 **Arquivos**
-- As barras de guarda e de atordoamento não são desenhadas.
 - Sprites em **SFF v1** (WinMUGEN) ou **SFF v2** (MUGEN 1.0/1.1), a partir da versão 1.9. Personagens antigos também podem precisar do `common1.cns` do MUGEN na própria pasta ou em `data/` (não incluído).
 - Música somente em MP3 ou OGG Vorbis.
 - Scripts próprios do Ikemen GO (ZSS e Lua) não são lidos.
@@ -153,10 +153,11 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 - A vibração (`ForceFeedback`) é nova e ainda precisa ser testada no console.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` e `MakeDust` são novos e ainda não foram comparados com o MUGEN de verdade.
 - Alguns efeitos podem aparecer diferentes do MUGEN original.
+- As barras de guarda e de atordoamento não são desenhadas.
 - Tela larga: os lutadores andam na área central 4:3, e os fundos grandes de especial feitos para 4:3 são esticados até as bordas.
 
 **Modos e conteúdo**
-- Sem luta em equipe nem cooperativo.
+- Luta em equipe só no modo Turns: ainda sem Simul nem cooperativo.
 - Sem jogo online.
 - Os storyboards tocam no Arcade (abertura/final do personagem, game over), mas nenhum personagem do pacote Isekai Battle tem os próprios. Só música em MP3 ou OGG.
 

@@ -63,6 +63,8 @@ namespace Text {
         std::vector<int> r; for (size_t i = 0; i < s.size();) { unsigned char c = s[i];
             if (c < 0x80) { r.push_back(c); i++; }
             else if ((c & 0xE0) == 0xC0 && i + 1 < s.size()) { int cp = ((c & 0x1F) << 6) | (s[i + 1] & 0x3F); r.push_back(cp < 256 ? cp : '?'); i += 2; }
+            else if (c >= 0x80 && c < 0xC0) { r.push_back(c == 0x91 || c == 0x92 ? '\'' : c == 0x93 || c == 0x94 ? '"' : c == 0x96 || c == 0x97 ? '-' : c == 0x85 ? '.' : c >= 0xA0 ? c : '?'); i++; } // texto Windows-1252 dos .def
+            else if (c == 0xE2 && i + 2 < s.size() && (unsigned char)s[i + 1] == 0x80) { unsigned char t = s[i + 2]; r.push_back(t == 0x98 || t == 0x99 ? '\'' : t == 0x9C || t == 0x9D ? '"' : t == 0x93 || t == 0x94 ? '-' : t == 0xA6 ? '.' : '?'); i += 3; } // aspas curvas em UTF-8
             else { r.push_back(c >= 160 ? c : '?'); while (i + 1 < s.size() && ((unsigned char)s[i + 1] & 0xC0) == 0x80) i++; i++; } }
         return r;
     }

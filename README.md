@@ -16,6 +16,7 @@ The in-game text is in Portuguese.
 | Survival | One round per opponent; your remaining life carries over, plus 30% recovery |
 | Versus | Player vs player, or player vs CPU |
 | Watch | CPU vs CPU |
+| Team (Turns) | In Arcade, Versus and Watch: each side picks 2 to 4 fighters who fight one at a time; the survivor keeps the remaining life |
 | Training | Idle dummy, life and power bar refill |
 | Options | Difficulty, time, life, rounds and volume (saved to `options.cfg`) |
 
@@ -146,7 +147,6 @@ MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`
 This is a custom engine and still incomplete. What is missing:
 
 **Files**
-- Guard and stun gauges of the lifebar are not drawn.
 - Sprites in **SFF v1** (WinMUGEN) or **SFF v2** (MUGEN 1.0/1.1), from version 1.9. Old characters may also need MUGEN's `common1.cns` in their own folder or in `data/` (not included).
 - Music in MP3 or OGG Vorbis only.
 - Ikemen GO scripts (ZSS and Lua) are not read.
@@ -155,10 +155,11 @@ This is a custom engine and still incomplete. What is missing:
 - `ForceFeedback` (vibration) is new and still needs testing on the console.
 - `ReversalDef`, `Zoom`, `Offset`, `GameMakeAnim` and `MakeDust` are new and have not been compared with real MUGEN yet.
 - Some effects may look different from the original MUGEN.
+- Guard and stun gauges of the lifebar are not drawn.
 - Widescreen: fighters move within the central 4:3 area, and large 4:3 special backgrounds are stretched to the edges.
 
 **Modes and content**
-- No team or co-op fights.
+- Team fights only in Turns mode: no Simul or co-op yet.
 - No online play.
 - Storyboards play in Arcade (character intro/ending, game over), but no character in the Isekai Battle pack ships its own. Music in MP3 or OGG only.
 

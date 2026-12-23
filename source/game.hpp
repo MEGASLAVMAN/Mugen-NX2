@@ -89,11 +89,22 @@ struct Game {
         for (auto& f : c.hist) { f.mask = 0; f.facing = facing; }
         c.enter(0); c.ctrl = 1; w.ch.push_back(&c);
     }
+    // equipe no modo Turns do MUGEN: um lutador por vez; quem cai da lugar ao proximo
+    std::vector<std::string> team[2]; std::vector<int> teamPal[2]; int at[2] = {0, 0}; bool turns = false, swapped = false;
+    bool nextFighter(int i) { // troca o lutador do lado i pelo proximo da equipe
+        const std::string def = team[i][at[i]]; const int pn = at[i] < (int)teamPal[i].size() ? teamPal[i][at[i]] : 1; std::string err;
+        pl[i].c = Char(); pl[i].cd = CharData(); pl[i].sff.~Sff(); new (&pl[i].sff) Sff(); // o App limpa o cache de texturas (swapped)
+        if (!loadChar(def, pl[i].cd, &err) || !pl[i].sff.open(pl[i].cd.dir + pl[i].cd.sffFile)) { log += "turns: " + err + " " + def + "\n"; return false; }
+        loadAssets(i, pn); swapped = true; return true;
+    }
+    void loadAssets(int i, int pn) { // paleta e sons do lutador
+        if (pn > 0 && !pl[i].sff.loadInternal(pn, pn) && pl[i].sff.v1) for (auto& pf : pl[i].cd.palFiles) if (pf.first == pn) { if (!pl[i].sff.loadAct(pl[i].cd.dir + pf.second, pn)) pl[i].sff.loadAct(pl[i].cd.dir + lower(pf.second), pn); }
+        std::string sp = pl[i].cd.dir + pl[i].cd.sndFile; if (!sndb[i].open(sp)) sndb[i].open(pl[i].cd.dir + lower(pl[i].cd.sndFile));
+    }
     bool load(const std::string& p1def, const std::string& p2def, const std::string& stagedef, std::string& err, int pal1 = 0, int pal2 = 0) {
         if (!loadChar(p1def, pl[0].cd, &err)) return false; if (!loadChar(p2def, pl[1].cd, &err)) return false;
         for (int i = 0; i < 2; i++) { const std::string& d = i ? p2def : p1def; if (!pl[i].sff.open(pl[i].cd.dir + pl[i].cd.sffFile)) { err = "sff " + pl[i].cd.dir + pl[i].cd.sffFile; return false; } (void)d; }
-        for (int i = 0; i < 2; i++) { int pn = i ? pal2 : pal1; if (pn <= 0) continue; if (pl[i].sff.loadInternal(pn, pn) || !pl[i].sff.v1) continue; /* SFF v2: o .act nao vale, como no Ikemen */ for (auto& pf : pl[i].cd.palFiles) if (pf.first == pn) { if (!pl[i].sff.loadAct(pl[i].cd.dir + pf.second, pn)) pl[i].sff.loadAct(pl[i].cd.dir + lower(pf.second), pn); } }
-        for (int i = 0; i < 2; i++) { std::string sp = pl[i].cd.dir + pl[i].cd.sndFile; if (!sndb[i].open(sp)) sndb[i].open(pl[i].cd.dir + lower(pl[i].cd.sndFile)); }
+        for (int i = 0; i < 2; i++) loadAssets(i, i ? pal2 : pal1); /* SFF v2: o .act nao vale, como no Ikemen */
         if (!commonSndPath().empty() && common.path != commonSndPath()) common.open(commonSndPath());
         if (!(lb.ok) && announcer.path != dataDir() + "fight.snd") announcer.open(dataDir() + "fight.snd"); // voz do narrador (fight.def)
         if (!dataDir().empty()) { std::string t; if (readFile(dataDir() + "fightfx.air", t)) fxAir = parseAir(t); fxSff.open(dataDir() + "fightfx.sff"); w.fxAir = &fxAir; }
@@ -104,16 +115,19 @@ struct Game {
         if (!loadStage(stagedef, st, &err)) return false;
         pl[1].ai = true; w.stageL = st.leftBound; w.stageR = st.rightBound; startRound(); return true;
     }
+    bool fresh[2] = {false, false};
     void startRound() {
         for (int i = 0; i < 2; i++) {
             Char& c = pl[i].c; for (auto& cc : w.ch) (void)cc;
         }
-        int keep[2] = {pl[0].c.power, pl[1].c.power}; bool newMatch = roundNo <= 1 && wins[0] + wins[1] == 0; lastLv[0] = lastLv[1] = 0; if (!newMatch) for (int i = 0; i < 2; i++) lastLv[i] = keep[i] / 1000; if (newMatch) { icons[0].clear(); icons[1].clear(); }
+        int keep[2] = {pl[0].c.power, pl[1].c.power}; const int keepLife[2] = {pl[0].c.life, pl[1].c.life}; bool newMatch = roundNo <= 1 && wins[0] + wins[1] == 0; lastLv[0] = lastLv[1] = 0; if (!newMatch) for (int i = 0; i < 2; i++) lastLv[i] = keep[i] / 1000; if (newMatch) { icons[0].clear(); icons[1].clear(); }
         lb.reset(); postT = 0; cmbHits[0] = cmbHits[1] = 0; cmbAge[0] = cmbAge[1] = 1000;
         w.ch.clear(); w.pool.clear(); w.explods.clear(); w.sounds.clear(); w.resetFx();
-        for (int i = 0; i < 2; i++) { pl[i].c = Char(); initChar(pl[i].c, pl[i].cd, w, i, i ? st.p2x : st.p1x, i ? -1 : 1); if (!newMatch) pl[i].c.power = std::min(pl[i].c.powermax, keep[i]); /* o poder passa de um round para o outro, como no MUGEN */ }
+        for (int i = 0; i < 2; i++) { pl[i].c = Char(); initChar(pl[i].c, pl[i].cd, w, i, i ? st.p2x : st.p1x, i ? -1 : 1); if (!newMatch) pl[i].c.power = std::min(pl[i].c.powermax, keep[i]); /* o poder passa de um round para o outro, como no MUGEN */
+            if (turns && !newMatch && !fresh[i]) pl[i].c.life = std::max(1, std::min(pl[i].c.lifemax, keepLife[i])); /* Turns: quem venceu continua com a vida que sobrou */ }
         camX = 0; camY = 0; w.scrL = -160; w.scrR = 160; koTimer = 0; timer = (gOpts().secs > 0 ? gOpts().secs : 99) * 60; introT = 0; timeUp = false; winPose = false; introDone = false; annT = 0; skipPrev = -1; // -1: botao ja segurado ao entrar nao pula
-        for (int i = 0; i < 2; i++) if (mode == 0 || mode == 2) if (pl[i].cd.states.count(190)) pl[i].c.enter(190);
+        for (int i = 0; i < 2; i++) if (mode == 0 || mode == 2) if ((!turns || newMatch || fresh[i]) && pl[i].cd.states.count(190)) pl[i].c.enter(190);
+        fresh[0] = fresh[1] = false;
     }
 
     void aiThink(Player& p, Player& o) {
@@ -177,7 +191,13 @@ struct Game {
         if (ko || timeUp) { koTimer++; if (koTimer == 1) { bool a = pl[0].c.life <= 0, b = pl[1].c.life <= 0; if (lb.ok) roundSound(ko ? (a && b ? "dko.snd" : "ko.snd") : "to.snd"); else announce(2, a && b ? 1 : (ko ? 0 : 2)); for (int i = 0; i < 2; i++) if (pl[i].c.life <= 0) w.sounds.push_back({w.tick, i, 11, 0, false, 1.0f}); /* grito de K.O. do personagem (11,0) */ } if (koTimer == 70 && !winPose) { winPose = true; int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); if (rw >= 0 && pl[rw].cd.states.count(180)) { pl[rw].c.enter(180); pl[rw].c.ctrl = 0; } } if (timeUp && !ko) pl[0].c.inRaw = pl[1].c.inRaw = 0; if (ko) pl[0].c.inRaw = pl[1].c.inRaw = 0;
             if (koTimer > 200) {
                 int l0 = pl[0].c.life, l1 = pl[1].c.life; int rw = l0 > l1 ? 0 : (l1 > l0 ? 1 : -1); lastRoundWinner = rw; if (rw >= 0) { wins[rw]++; int kind = (timeUp && l0 > 0 && l1 > 0) ? 5 : pl[1 - rw].c.koType; if (pl[rw].c.life >= pl[rw].c.lifemax) kind |= 16; icons[rw].push_back(kind); }
-                if (wins[0] >= need() || wins[1] >= need()) { matchOver = true; winner = wins[0] >= need() ? 0 : 1; return; }
+                if (turns) { // sai quem perdeu (os dois num empate); acaba quando uma equipe fica sem lutadores
+                    const bool out[2] = {rw != 0, rw != 1}; const bool end0 = out[0] && at[0] + 1 >= (int)team[0].size(), end1 = out[1] && at[1] + 1 >= (int)team[1].size();
+                    if (end0 != end1) { matchOver = true; winner = end0 ? 1 : 0; return; }
+                    if (!end0) for (int i = 0; i < 2; i++) if (out[i]) { at[i]++; fresh[i] = nextFighter(i); if (!fresh[i]) { matchOver = true; winner = 1 - i; return; } }
+                    if (end0 && end1) fresh[0] = fresh[1] = true; // os ultimos caem juntos: o round e repetido
+                    warmed = false; }
+                else if (wins[0] >= need() || wins[1] >= need()) { matchOver = true; winner = wins[0] >= need() ? 0 : 1; return; }
                 roundNo++; startRound(); return; } }
         w.step(); if (w.shakeT > 0) w.shakeT--;
         postT++;
@@ -251,7 +271,7 @@ struct Game {
         // controller Zoom: amplia cenario e lutadores (a barra de vida fica como esta)
         double zm = w.zoomOn ? std::max(1.0, std::min(2.5, w.zoomS)) : 1.0;
         ZoomGfx zoomed(g, zm, std::max(0.0, std::min((double)g.width(), cx + w.zoomX * S)), std::max(0.0, std::min((double)g.height(), groundY - camY * S + w.zoomY * S)));
-        { Gfx& out = g; Gfx& g = zm > 1.0 ? (Gfx&)zoomed : out;
+        { Gfx& out = g; Gfx& g = zm > 1.0 ? (Gfx&)zoomed : out; screenGfx = &out;
         auto bgFx = [&]() { if (w.bgT == 0) return; for (int q = 0; q < 3; q++) { g.fxMul[q] = w.bgMul[q]; g.fxAdd[q] = w.bgAdd[q] + (w.bgPer > 0 ? w.bgSin[q] * (float)sin(frame * 6.2831853 / w.bgPer) : 0.f); } };
         auto envRect = [&]() { g.rect(0, 0, g.width(), g.height(), w.envCol[0] / 255.f, w.envCol[1] / 255.f, w.envCol[2] / 255.f, 1); };
         if (gasp & 32) g.rect(0, 0, g.width(), g.height(), 0, 0, 0, 1);
@@ -303,6 +323,7 @@ struct Game {
         if (L > W * 0.35 || R < W * 0.65) return; double nl = std::min(L, 0.0), nr = std::max(R, W); if (nl == L && nr == R) return;
         double f = (nr - nl) / (R - L); sx *= f; px = nl + (px - L) * f;
     }
+    Gfx* screenGfx = nullptr; // sem o Zoom: imagens presas na tela
     void drawActors(Gfx& g, double S, double cx, double groundY, double cam) {
         auto drawChar = [&](Char& c, Sff& sff) {
             if (c.asp & 1) return; const Anim* an = c.curAnim(); if (!an || an->f.empty()) return; const AFrame& f = an->f[std::min<int>(c.animFrame, an->f.size() - 1)];
@@ -344,7 +365,7 @@ struct Game {
             else if (!e.fx && e.owner) { const Char* r = e.owner->root ? e.owner->root : e.owner; k = sff.remapped(k, r->rmG, r->rmI); }
             int tr; double fal; airTrans(f.trans, tr, fal); if (e.trans) { tr = e.trans; fal = 1.0; }
             double px = cx + (e.x - (e.scr ? 160 : cam) + f.x * e.facing) * S, py = (e.scr ? 0 : groundY) + (e.y + f.y) * S;
-            g.rot = e.ang * 3.14159265 / 180.0 * (e.facing < 0 ? -1 : 1); double esx = S * e.sx; fillWide(g, sff, k, S, px, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0)); g.sprite(sff, k, px, py, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), tr, e.alpha * fal); g.fxReset();
+            Gfx& eg = e.scr && screenGfx ? *screenGfx : g; /* presas na tela: o Zoom nao amplia */ eg.rot = e.ang * 3.14159265 / 180.0 * (e.facing < 0 ? -1 : 1); double esx = S * e.sx; fillWide(eg, sff, k, S, px, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0)); eg.sprite(sff, k, px, py, esx, S * e.sy, (e.facing < 0) != (f.flipH != 0), tr, e.alpha * fal); eg.fxReset(); g.fxReset();
         }
     }
 };

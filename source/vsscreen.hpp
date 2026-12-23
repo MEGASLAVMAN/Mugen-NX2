@@ -40,7 +40,7 @@ struct VsScreen {
 
     // def1/def2 = .def dos personagens; false se o pacote nao define a tela VS
     bool load(const std::string& dataDir, const std::string& def1, const std::string& def2, bool win = false, bool sel = false) {
-        std::string txt; time = 0; victory = win; bool on = !win; const std::string screen = sel ? "select info" : win ? "victory screen" : "vs screen", bgp = sel ? "selectbg " : win ? "victorybg " : "versusbg "; if (!readFile(findFileCI(dataDir, "system.def"), txt)) return false;
+        std::string txt; *this = VsScreen(); victory = win; /* zera tudo: os offsets somavam a cada luta e o retrato ia saindo do lugar */ bool on = !win; const std::string screen = sel ? "select info" : win ? "victory screen" : "vs screen", bgp = sel ? "selectbg " : win ? "victorybg " : "versusbg "; if (!readFile(findFileCI(dataDir, "system.def"), txt)) return false;
         auto secs = parseIni(txt); air = parseAir(txt); std::string spr, vsm; int t = 0;
         auto num = [](const std::string& v) { return Story::nums(v); };
         for (auto& s : secs) {
