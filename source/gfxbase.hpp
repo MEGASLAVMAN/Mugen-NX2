@@ -19,6 +19,7 @@ struct Gfx {
     virtual int width() = 0; virtual int height() = 0;
     // efeitos para o proximo sprite: rotacao (rad, anti-horario) em torno do eixo; multiplicador/soma de cor (palfx)
     double clipL = -1e9, clipR = 1e9, clipT = -1e9, clipB = 1e9; // recorte do sprite (barras de vida/poder, janela do retrato)
+    virtual bool ready(Sff&, int) { return true; } // ja decodificado?
     virtual void prewarm(Sff&, int) {} // decodifica antes (animacoes grandes de round/KO)
     double rot = 0; float fxMul[3] = {1, 1, 1}, fxAdd[3] = {0, 0, 0};
     void fxReset() { rot = 0; for (int i = 0; i < 3; i++) { fxMul[i] = 1; fxAdd[i] = 0; } }
@@ -34,6 +35,7 @@ struct ZoomGfx : Gfx {
     void sprite(Sff& s, int k, double x, double y, double sx, double sy, bool flipH, int trans, double alpha) override { sync(); b.sprite(s, k, X(x), Y(y), sx * z, sy * z, flipH, trans, alpha); }
     void rect(double x, double y, double w, double h, float r, float g, float bl, float a) override { b.rect(X(x), Y(y), w * z, h * z, r, g, bl, a); }
     void image(int id, const uint32_t* px, int w, int h, double x, double y, double dw, double dh, float r, float g, float bl, float a, double u0, double v0, double u1, double v1) override { b.image(id, px, w, h, X(x), Y(y), dw * z, dh * z, r, g, bl, a, u0, v0, u1, v1); }
+    bool ready(Sff& s, int k) override { return b.ready(s, k); }
     void prewarm(Sff& s, int k) override { b.prewarm(s, k); }
     int width() override { return b.width(); } int height() override { return b.height(); }
 };

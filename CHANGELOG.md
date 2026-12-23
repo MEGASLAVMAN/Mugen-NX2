@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16
+- **EN:** Upcoming frames of effects and attacks are decoded one per frame before they appear, to reduce stutter in special moves. The log now records frame work time and sprite decoding time.
+- **PT-BR:** Os próximos quadros de efeitos e golpes são decodificados um por vez antes de aparecerem, para reduzir engasgos nos especiais. O log agora registra o tempo de cada quadro e o tempo de decodificação dos sprites.
+
 ## 1.15
 
 ### English

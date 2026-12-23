@@ -225,7 +225,21 @@ struct Game {
         int k = sff.find(gp, n); if (k < 0) return; (void)wx; (void)wy;
         g.sprite(sff, k, px, py, scale * sc2, scale * sc2, (face < 0) != (fh != 0), trans, alpha);
     }
+    // Decodifica um quadro por vez dos proximos quadros de efeitos e golpes, antes de aparecerem (evita engasgo nos especiais)
+    void warmAhead(Gfx& g) {
+        auto frameKey = [](Sff& sff, const AFrame& f) { return sff.find(f.g, f.n); };
+        for (auto& e : w.explods) { if (e.dead || e.fx || !e.owner) continue; const AirMap& am = e.owner->cd->air; auto it = am.find(e.anim); if (it == am.end() || it->second.f.empty()) continue;
+            Sff& sff = pl[e.owner->slot].sff; const int n = (int)it->second.f.size(); const Char* r = e.owner->root ? e.owner->root : e.owner;
+            for (int i = 1; i <= 12; i++) { int k = frameKey(sff, it->second.f[(e.frame + i) % n]); if (k < 0) continue;
+                if (e.rpG >= 0) { int pi = sff.palByKey(e.rpG, e.rpI); if (pi >= 0) k |= (pi + 1) << 20; } else k = sff.remapped(k, r->rmG, r->rmI);
+                if (!g.ready(sff, k)) { g.prewarm(sff, k); return; } } }
+        for (Char* c : w.ch) { if (c->dead) continue; const Anim* an = c->curAnim(); if (!an || an->f.empty()) continue; Sff& sff = pl[c->slot].sff; const int n = (int)an->f.size(); const Char& rr = c->root ? *c->root : *c;
+            for (int i = 1; i <= 8; i++) { const AFrame& f = an->f[(c->animFrame + i) % n]; int k = frameKey(sff, f); if (k < 0) continue;
+                int k1 = sff.remappedPal(k, c->rsG, c->rsI, c->rdG, c->rdI); k = k1 != k ? k1 : sff.remapped(k, rr.rmG, rr.rmI);
+                if (!g.ready(sff, k)) { g.prewarm(sff, k); return; } } }
+    }
     void render(Gfx& g) {
+        warmAhead(g);
         const double S = g.height() / 240.0; // pixels por unidade logica
         double cx = g.width() / 2.0; // tela larga: centro x
         double shY = 0; if (w.shakeT > 0) { double o = w.shakeAmp * S * sin((w.shakeT * w.shakeFreq + w.shakePh) * 3.14159265 / 180.0 * 6.0); if (w.shakeAmp < 0) shY = o; else cx += o; }

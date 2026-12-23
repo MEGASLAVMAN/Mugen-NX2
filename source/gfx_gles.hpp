@@ -32,7 +32,7 @@ struct GlesGfx : Gfx {
     Tex& tex(Sff& s, int k) {
         uint64_t key = ((uint64_t)(uintptr_t)&s * 1000003ull) ^ (uint64_t)k; auto it = cache.find(key);
         if (it != cache.end()) { lru.erase(it->second.it); lru.push_front(key); it->second.it = lru.begin(); return it->second; }
-        Tex t; std::vector<uint32_t> px; t.ok = s.decode(k, px, t.w, t.h);
+        u64 a0 = armGetSystemTick(); Tex t; std::vector<uint32_t> px; t.ok = s.decode(k, px, t.w, t.h);
         if (t.ok && (long)t.w * t.h > 300000) { // quadros grandes (ex.: ROUND/KO em tela cheia) sao quase todos transparentes: guarda so a parte visivel
             int x0 = t.w, y0 = t.h, x1 = -1, y1 = -1; for (int j = 0; j < t.h; j++) for (int i = 0; i < t.w; i++) if (px[(size_t)j * t.w + i] >> 24) { x0 = std::min(x0, i); x1 = std::max(x1, i); y0 = std::min(y0, j); y1 = std::max(y1, j); }
             if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
@@ -46,8 +46,11 @@ struct GlesGfx : Gfx {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             used += t.bytes;
         }
+        missTicks += armGetSystemTick() - a0; misses++;
         lru.push_front(key); t.it = lru.begin(); return cache[key] = t;
     }
+    uint64_t missTicks = 0; int misses = 0; // para o log de desempenho
+    bool ready(Sff& s, int k) override { return cache.count(((uint64_t)(uintptr_t)&s * 1000003ull) ^ (uint64_t)k) != 0; }
     void prewarm(Sff& s, int k) override { tex(s, k); }
     void blend(int trans) {
         // o alfa da tela fica sempre opaco: a mistura so pode mexer na cor

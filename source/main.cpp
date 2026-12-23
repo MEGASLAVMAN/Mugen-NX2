@@ -63,14 +63,17 @@ int main(int argc, char** argv) {
     static App app; app.mixer = g_audioOk ? &g_mixer : nullptr; // idioma inicial = o do console (options.cfg tem prioridade)
     if (R_SUCCEEDED(setInitialize())) { u64 code = 0; if (R_SUCCEEDED(setGetSystemLanguage(&code))) gOpts().lang = memcmp(&code, "pt", 2) != 0; setExit(); }
     app.init("sdmc:/switch/Mugen-NX2/", lg);
-    u64 t0 = armGetSystemTick(); int frames = 0;
+    u64 t0 = armGetSystemTick(); int frames = 0, slow = 0; u64 worst = 0, sumWork = 0;
     while (appletMainLoop() && !app.quit) {
         Input in; padUpdate(&pad2); in.pad2 = padIsNpadActive(&pad2, HidNpadIdType_No2) || (padGetStyleSet(&pad2) != 0);
         readPad(pad1, in.down[0], in.held[0], in.fight[0]);
         if (in.pad2) readPad(pad2, in.down[1], in.held[1], in.fight[1]);
+        u64 w0 = armGetSystemTick();
         if (app.update(in)) gfx.flush();
-        gfx.clear(0.0f, 0.0f, 0.0f); app.render(gfx); eglSwapBuffers(dpy, surf);
-        if (++frames == 600) { u64 t1 = armGetSystemTick(); if (lg) fprintf(lg, "600 quadros em %.2fs\n", (double)(t1 - t0) / armGetSystemTickFreq()); t0 = t1; frames = 0; }
+        gfx.clear(0.0f, 0.0f, 0.0f); app.render(gfx);
+        { u64 d = armGetSystemTick() - w0; sumWork += d; worst = std::max(worst, d); if (d > armGetSystemTickFreq() / 60) slow++; }
+        eglSwapBuffers(dpy, surf);
+        if (++frames == 600) { u64 t1 = armGetSystemTick(); if (lg) { double hz = armGetSystemTickFreq(); fprintf(lg, "600 quadros em %.2fs | trabalho medio %.1fms pior %.1fms | lentos %d | decodificados %d em %.0fms\n", (t1 - t0) / hz, sumWork * 1000.0 / hz / 600, worst * 1000.0 / hz, slow, gfx.misses, gfx.missTicks * 1000.0 / hz); fflush(lg); gfx.misses = 0; gfx.missTicks = 0; } t0 = t1; frames = 0; slow = 0; worst = sumWork = 0; }
     }
     g_audioRun = false; if (g_audioOk) { threadWaitForExit(&g_athr); threadClose(&g_athr); audoutStopAudioOut(); audoutExit(); }
     return 0;
