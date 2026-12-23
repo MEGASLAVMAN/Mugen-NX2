@@ -76,21 +76,55 @@ struct App {
         if (!has(p)) { if (want == 3) return; p = Game::dataDir() + "menu.mp3"; if (!has(p)) return; }
         mixer->playMusic(p, want != 3); } // vitoria toca uma vez (system.def: victory.bgm.loop = 0)
     // ---- pausa no estilo do Ikemen: luta congelada, caixa com cursor, sons do system.snd
-    struct Move { std::string name; std::vector<CmdElem> seq; };
+    struct Move { std::string name; std::vector<CmdElem> seq; int target; };
     std::vector<Move> moves; int cmdPage = -1, pauseWho = 0; SndBank sysSnd; bool sysSndTried = false;
     void menuSnd(int n) { if (!mixer) return; if (!sysSndTried) { sysSndTried = true; sysSnd.open(base + "data/system.snd"); } auto c = sysSnd.get(100, n); if (c) mixer->play(c, 1.0f); }
     void resume() { st = FIGHT; if (mixer) mixer->resumeSfx(); }
+    static bool usesCmd(const Node* n, const std::string& name) {
+        if (!n) return false;
+        if (n->k == Node::Bin && n->s == "=" && n->a.size() == 2 && n->a[0] && n->a[1] && lower(n->a[0]->s) == "command" && lower(n->a[1]->s) == name) return true;
+        for (auto& k : n->a) if (usesCmd(k.get(), name)) return true;
+        return false;
+    }
+    // golpe que o comando aciona no [Statedef -1]: estado de destino e nome escrito pelo autor
+    static int moveTarget(const CharData& cd, const std::string& name, std::string& label, bool attack) {
+        auto it = cd.states.find(-1); if (it == cd.states.end()) return -1;
+        int first = -1;
+        for (const Ctrl& c : it->second.ctrls) { if (c.type != "changestate") continue;
+            bool hit = false; for (auto& e : c.all) hit = hit || usesCmd(e.get(), name); for (auto& t : c.trig) for (auto& e : t.second) hit = hit || usesCmd(e.get(), name);
+            auto v = c.par.find("value"); if (!hit || v == c.par.end() || !v->second || v->second->k != Node::Num) continue;
+            int no = v->second->val.n(); if (first < 0) { first = no; label = c.label; }
+            if (!attack || (no >= 200 && no < 700)) { label = c.label; return no; } }
+        return first;
+    }
+    std::string moveName(int target, std::string label, const std::string& cmd) const {
+        for (auto& ch : label) ch = (char)toupper((unsigned char)ch);
+        std::string raw = cmd; for (auto& ch : raw) ch = (char)toupper((unsigned char)ch);
+        static const char* es[][3] = {{"CORRER ADELANTE", "CORRER PARA FRENTE", "RUN FORWARD"}, {"CORRER ATRAS", "RECUAR", "BACK DASH"}, {"SUPER JUMP", "SUPER PULO", "SUPER JUMP"}, {"POWER CHARGE", "CARREGAR ENERGIA", "POWER CHARGE"}};
+        for (auto& e : es) if (label.rfind(e[0], 0) == 0) return tr(e[1], e[2]);
+        if (target < 0) return raw;
+        std::string kind = target >= 3000 ? tr("SUPER", "SUPER") : target >= 1000 ? tr("ESPECIAL", "SPECIAL") : (target >= 200 && target < 700) ? tr("ATAQUE", "ATTACK") : "";
+        for (const char* p : {"SPECIAL", "SKILL", "SUPER"}) if (label.rfind(p, 0) == 0) { label = trim(label.substr(strlen(p))); break; }
+        if (label.size() == 1 && strchr("AXBYCZ", label[0])) label = strchr("AX", label[0]) ? tr("FRACO", "LIGHT") : strchr("BY", label[0]) ? tr("MEDIO", "MEDIUM") : tr("FORTE", "STRONG");
+        if (kind.empty()) return label.empty() ? raw : label;
+        return label.empty() ? kind : kind + " " + label;
+    }
     void buildMoves(int who) {
         moves.clear(); if (!game) return; std::set<std::string> seen;
         for (const Cmd& c : game->pl[who].cd.cmds) {
-            if (c.seq.empty() || c.seq.size() > 7 || c.name.find("recovery") != std::string::npos || c.name.rfind("hold", 0) == 0 || c.name.rfind("ai", 0) == 0 || c.name.rfind("cpu", 0) == 0) continue;
+            if (c.seq.empty() || c.seq.size() > 10 || c.name.find("recovery") != std::string::npos || c.name.rfind("hold", 0) == 0 || c.name.rfind("ai", 0) == 0 || c.name.rfind("cpu", 0) == 0) continue;
             int btn = 0; for (auto& e : c.seq) btn |= e.btn; if (!btn) continue;
             int n = 0; for (int m = c.seq.back().btn; m; m &= m - 1) n++;
-            if (c.seq.size() < 2 && n < 2) continue; // golpe comum (um botao) fica fora da lista
+            std::string label; int target = moveTarget(game->pl[who].cd, lower(c.name), label, c.seq.size() < 2 && n < 2);
+            if (c.seq.size() < 2 && n < 2 && !((target >= 200 && target < 700) || target >= 3000)) continue; // um botao so: entra apenas se for ataque ou super
             std::string key; for (auto& e : c.seq) key += std::to_string(e.dirs) + "," + std::to_string(e.btn) + (e.hold ? "h" : "") + ";";
             if (!seen.insert(key).second) continue;
-            std::string nm = c.name; for (auto& ch : nm) ch = (char)toupper((unsigned char)ch);
-            moves.push_back({nm, c.seq}); }
+            moves.push_back({moveName(target, label, c.name), c.seq, target}); }
+        // ataques primeiro, depois especiais, supers e o resto
+        if (std::any_of(moves.begin(), moves.end(), [](const Move& m) { return m.target >= 0; })) // comandos que nao acionam golpe nenhum ficam fora
+            moves.erase(std::remove_if(moves.begin(), moves.end(), [](const Move& m) { return m.target < 0; }), moves.end());
+        auto rank = [](int t) { return t >= 200 && t < 700 ? 0 : t >= 1000 && t < 3000 ? 1 : t >= 3000 ? 2 : 3; };
+        std::stable_sort(moves.begin(), moves.end(), [&](const Move& a, const Move& b) { return rank(a.target) < rank(b.target); });
     }
     static void drawArrow(Gfx& g, double x, double y, double s, int dirs) { // x,y = centro; "tras" aponta para a esquerda
         double dx = (dirs & K_R) ? 1 : (dirs & K_L) ? -1 : 0, dy = (dirs & K_D) ? 1 : (dirs & K_U) ? -1 : 0; if (dx == 0 && dy == 0) return;
@@ -112,7 +146,7 @@ struct App {
             Text::draw(g, std::string(tr("LISTA DE GOLPES", "COMMAND LIST")) + "  " + std::to_string(cmdPage + 1) + "/" + std::to_string(pages), W / 2, H * 0.07, 34, 1, 0.9f, 0.2f, 1, 1);
             double y = H * 0.17, rowH = H * 0.064;
             for (int i = cmdPage * 10; i < (int)moves.size() && i < cmdPage * 10 + 10; i++, y += rowH) {
-                Text::draw(g, moves[i].name.substr(0, 24), W * 0.15, y, 26, 0.85f, 0.85f, 0.85f, 1, 0);
+                Text::draw(g, moves[i].name.substr(0, 26), W * 0.15, y, 26, 0.85f, 0.85f, 0.85f, 1, 0);
                 double x = W * 0.48;
                 for (auto& e : moves[i].seq) {
                     if (e.hold) { std::string h = tr("segure", "hold"); Text::draw(g, h, x, y, 22, 0.6f, 0.8f, 1, 1, 0); x += 98; }

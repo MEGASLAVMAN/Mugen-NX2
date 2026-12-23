@@ -13,6 +13,7 @@ enum ST { ST_S = 0, ST_C = 1, ST_A = 2, ST_L = 3 };
 enum MT { MT_I = 0, MT_A = 1, MT_H = 2 };
 enum PH { PH_N = 0, PH_S = 1, PH_C = 2, PH_A = 3 };
 
+inline std::string symText(const Node* n);
 struct Char; struct World;
 
 struct HitDef {
@@ -101,6 +102,12 @@ struct Char {
     void stepAnim();
     void runBlock(int no, bool normal);
     bool fire(const Ctrl& c);
+    // "F60" e tambem "F(60 + ...)" (common1 do MUGEN); sem isso a expressao virava a animacao 0 = copia do personagem
+    std::string refText(const Node* n) {
+        std::string s = symText(n); const Node* m = n && n->k == Node::List && !n->a.empty() ? n->a[0].get() : n;
+        if ((s == "f" || s == "s") && m && !m->a.empty()) s += std::to_string(ev(m->a[0].get()).n());
+        return s;
+    }
     void exec(const Ctrl& c);
     void tick();
     void basicActions();
@@ -656,7 +663,7 @@ inline void Char::exec(const Ctrl& c) {
         h.getPowerHit = (int)(h.dmgHit * 0.7); h.getPowerGuard = h.getPowerHit / 2; h.givePowerHit = (int)(h.dmgHit * 0.6); h.givePowerGuard = h.givePowerHit / 2;
         if (auto n = P("getpower")) { h.getPowerHit = ev(listAt(n, 0)).n(); h.getPowerGuard = listAt(n, 1) ? ev(listAt(n, 1)).n() : h.getPowerHit / 2; }
         if (auto n = P("givepower")) { h.givePowerHit = ev(listAt(n, 0)).n(); h.givePowerGuard = listAt(n, 1) ? ev(listAt(n, 1)).n() : h.givePowerHit / 2; }
-        { auto sref = [&](const Node* n, bool& cm, int& no) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S' || s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { cm = (s[0] == 'f' || s[0] == 'F'); no = atoi(s.c_str() + 1); } else { cm = true; no = ev(n).n(); } };
+        { auto sref = [&](const Node* n, bool& cm, int& no) { std::string s = refText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S' || s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { cm = (s[0] == 'f' || s[0] == 'F'); no = atoi(s.c_str() + 1); } else { cm = true; no = ev(n).n(); } };
           if (auto n = P("sparkno")) sref(n, h.sparkC, h.sparkN); if (auto n = P("guard.sparkno")) sref(n, h.gSparkC, h.gSparkN);
           if (auto n = P("sparkxy")) { h.sparkX = ev(listAt(n, 0)).d(); if (listAt(n, 1)) h.sparkY = ev(listAt(n, 1)).d(); } }
         { bool cm; int g, no; if (sndRef(P("hitsound"), cm, g, no, true)) { h.hsC = cm; h.hsG = g; h.hsN = no; } if (sndRef(P("guardsound"), cm, g, no, true)) { h.gsC = cm; h.gsG = g; h.gsN = no; } }
@@ -665,7 +672,7 @@ inline void Char::exec(const Ctrl& c) {
     if (t == "projectile") {
         Char* p = W->spawnHelper(this); if (!p) return; p->isProj = true; p->parent = this; p->ownKey = 0;
         p->hd = parseHD(); p->hd.numHits = std::max(1, I("projhits", 1)); p->hd.active = true; p->hd.hitsDone = 0;
-        auto aref = [&](const char* k, int d, bool* fx) { auto n = P(k); if (!n) return d; std::string s = symText(n); if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { if (fx) *fx = true; return atoi(s.c_str() + 1); } if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) return atoi(s.c_str() + 1); return (int)ev(n).n(); };
+        auto aref = [&](const char* k, int d, bool* fx) { auto n = P(k); if (!n) return d; std::string s = refText(n); if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { if (fx) *fx = true; return atoi(s.c_str() + 1); } if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) return atoi(s.c_str() + 1); return (int)ev(n).n(); };
         bool fxh = false; int pa = aref("projanim", 0, nullptr); p->pHitAnim = aref("projhitanim", -1, &fxh); p->pHitFx = fxh; p->pRemAnim = aref("projremanim", p->pHitAnim, nullptr); p->pCancelAnim = aref("projcancelanim", p->pRemAnim, nullptr);
         std::string pt = P("postype") ? symText(P("postype")) : "p1"; double ox = 0, oy = 0; if (auto n = P("offset")) { ox = ev(listAt(n, 0)).d(); if (listAt(n, 1)) oy = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* en = r0->enemy();
@@ -685,7 +692,7 @@ inline void Char::exec(const Ctrl& c) {
         power = std::max(0, std::min(powermax, power + I("poweradd", 0)));
         { bool cm; int g, no; if (sndRef(P("sound"), cm, g, no)) W->sounds.push_back({W->tick, slot, g, no, cm, 1.0f}); }
         int an = 30; bool own = false;
-        if (auto n = P("anim")) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) { own = true; an = atoi(s.c_str() + 1); } else if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) an = atoi(s.c_str() + 1); else an = ev(n).n(); }
+        if (auto n = P("anim")) { std::string s = refText(n); if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) { own = true; an = atoi(s.c_str() + 1); } else if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) an = atoi(s.c_str() + 1); else an = ev(n).n(); }
         double px = x, py = y; if (auto n = P("pos")) { px += ev(listAt(n, 0)).d() * facing; if (listAt(n, 1)) py += ev(listAt(n, 1)).d(); }
         size_t before = W->explods.size();
         if (an >= 0) { if (!own) W->spawnFx(this, an, px, py, facing); else if (cd->air.count(an)) { Explod e; e.owner = this; e.anim = an; e.x = px; e.y = py; e.facing = facing; e.removetime = -2; W->explods.push_back(e); } }
@@ -755,7 +762,7 @@ inline void Char::exec(const Ctrl& c) {
         return; }
     if (t == "explod") {
         Explod e; e.owner = this; e.id = I("id", 0); e.facing = facing;
-        if (auto n = P("anim")) { std::string s = symText(n); if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { e.fx = true; e.anim = atoi(s.c_str() + 1); } else if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) e.anim = atoi(s.c_str() + 1); else e.anim = ev(n).n(); }
+        if (auto n = P("anim")) { std::string s = refText(n); if (s.size() >= 2 && (s[0] == 'f' || s[0] == 'F') && isdigit((unsigned char)s[1])) { e.fx = true; e.anim = atoi(s.c_str() + 1); } else if (s.size() >= 2 && (s[0] == 's' || s[0] == 'S') && isdigit((unsigned char)s[1])) e.anim = atoi(s.c_str() + 1); else e.anim = ev(n).n(); }
         std::string pt = P("postype") ? symText(P("postype")) : "p1"; double px = 0, py = 0; if (auto n = P("pos")) { px = ev(listAt(n, 0)).d(); if (listAt(n, 1)) py = ev(listAt(n, 1)).d(); }
         Char* r0 = root ? root : this; Char* en = r0->enemy();
         if (pt == "p2" && en) { e.x = en->x + px * en->facing; e.y = en->y + py; if (!P("facing") || I("facing", 1) > 0) e.facing = en->facing; else e.facing = -en->facing; }

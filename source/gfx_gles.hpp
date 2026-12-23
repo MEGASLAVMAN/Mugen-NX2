@@ -6,7 +6,7 @@
 #include <GLES3/gl3.h>
 namespace mgn {
 struct GlesGfx : Gfx {
-    int W = 1280, H = 720; GLuint prog = 0, vao = 0, vbo = 0; GLint uRect, uScreen, uAlpha, uFlip, uUvs;
+    int W = 1280, H = 720; GLuint prog = 0, vao = 0, vbo = 0; GLint uRect, uScreen, uAlpha, uFlip, uUvs, uUseTex, uColor, uPivot, uRotcs, uFxm, uFxa;
     struct Tex { GLuint id = 0; int w = 0, h = 0; bool ok = false; size_t bytes = 0; std::list<uint64_t>::iterator it; int ox = 0, oy = 0; }; // ox/oy: borda transparente cortada
     std::unordered_map<int, Tex> imgs; std::unordered_map<uint64_t, Tex> cache; std::list<uint64_t> lru; size_t used = 0, budget = 220u * 1024 * 1024;
     FILE* lg = nullptr;
@@ -21,6 +21,7 @@ struct GlesGfx : Gfx {
             "void main(){ vec4 c = useTex > 0.5 ? texture(tex, uv) : vec4(1.0); o = vec4(clamp(c.rgb * color.rgb * fxm + fxa * c.a, 0.0, 1.0), c.a * color.a); }\n";
         prog = glCreateProgram(); glAttachShader(prog, compile(GL_VERTEX_SHADER, vs, lg)); glAttachShader(prog, compile(GL_FRAGMENT_SHADER, fs, lg)); glLinkProgram(prog);
         uRect = glGetUniformLocation(prog, "rect"); uScreen = glGetUniformLocation(prog, "screen"); uFlip = glGetUniformLocation(prog, "flip"); uUvs = glGetUniformLocation(prog, "uvs");
+        uUseTex = glGetUniformLocation(prog, "useTex"); uColor = glGetUniformLocation(prog, "color"); uPivot = glGetUniformLocation(prog, "pivot"); uRotcs = glGetUniformLocation(prog, "rotcs"); uFxm = glGetUniformLocation(prog, "fxm"); uFxa = glGetUniformLocation(prog, "fxa");
         glUseProgram(prog); glUniform2f(glGetUniformLocation(prog, "rotcs"), 1.0f, 0.0f); glUniform2f(glGetUniformLocation(prog, "pivot"), 0, 0); glUniform3f(glGetUniformLocation(prog, "fxm"), 1, 1, 1); glUniform3f(glGetUniformLocation(prog, "fxa"), 0, 0, 0);
         float q[] = {0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1};
         glGenVertexArrays(1, &vao); glBindVertexArray(vao); glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo); glBufferData(GL_ARRAY_BUFFER, sizeof(q), q, GL_STATIC_DRAW);
@@ -59,16 +60,16 @@ struct GlesGfx : Gfx {
         Tex& t = tex(s, k); k &= 0xFFFFF; if (!t.ok || !t.id) return; const SprNode& sn = s.spr[k]; double w = t.w * sx, h = t.h * sy;
         int ax = sn.x - t.ox, ay = sn.y - t.oy; double left = flipH ? x - (t.w - ax) * sx : x - ax * sx, top = y - ay * sy;
         if (left > W || std::min(top, top + h) > H || left + w < 0 || std::max(top, top + h) < 0) return;
-        blend(trans); glBindTexture(GL_TEXTURE_2D, t.id); glUniform1i(glGetUniformLocation(prog, "tex"), 0);
-        glUniform1f(glGetUniformLocation(prog, "useTex"), 1.0f); glUniform4f(glGetUniformLocation(prog, "color"), 1, 1, 1, (float)alpha);
+        blend(trans); glBindTexture(GL_TEXTURE_2D, t.id); 
+        glUniform1f(uUseTex, 1.0f); glUniform4f(uColor, 1, 1, 1, (float)alpha);
         glUniform4f(uUvs, 0, 0, 1, 1); glUniform4f(uRect, (float)left, (float)top, (float)w, (float)h); glUniform1f(uFlip, flipH ? 1.0f : 0.0f);
-        glUniform2f(glGetUniformLocation(prog, "pivot"), (float)x, (float)y); glUniform2f(glGetUniformLocation(prog, "rotcs"), (float)cos(rot), (float)sin(rot)); glUniform3f(glGetUniformLocation(prog, "fxm"), fxMul[0], fxMul[1], fxMul[2]); glUniform3f(glGetUniformLocation(prog, "fxa"), fxAdd[0], fxAdd[1], fxAdd[2]);
+        glUniform2f(uPivot, (float)x, (float)y); glUniform2f(uRotcs, (float)cos(rot), (float)sin(rot)); glUniform3f(uFxm, fxMul[0], fxMul[1], fxMul[2]); glUniform3f(uFxa, fxAdd[0], fxAdd[1], fxAdd[2]);
         bool clip = clipL > -1e8 || clipR < 1e8 || clipT > -1e8 || clipB < 1e8; if (clip) { int cl = (int)std::max(0.0, floor(clipL + 0.5)), cr = (int)std::min((double)W, floor(clipR + 0.5)), ct = (int)std::max(0.0, floor(clipT + 0.5)), cb = (int)std::min((double)H, floor(clipB + 0.5)); glEnable(GL_SCISSOR_TEST); glScissor(cl, H - cb, std::max(0, cr - cl), std::max(0, cb - ct)); }
         glDrawArrays(GL_TRIANGLES, 0, 6); if (clip) glDisable(GL_SCISSOR_TEST);
-        glUniform2f(glGetUniformLocation(prog, "rotcs"), 1.0f, 0.0f); glUniform3f(glGetUniformLocation(prog, "fxm"), 1, 1, 1); glUniform3f(glGetUniformLocation(prog, "fxa"), 0, 0, 0);
+        glUniform2f(uRotcs, 1.0f, 0.0f); glUniform3f(uFxm, 1, 1, 1); glUniform3f(uFxa, 0, 0, 0);
     }
     void rect(double x, double y, double w, double h, float r, float g, float b, float a) override {
-        blend(0); glUniform1f(glGetUniformLocation(prog, "useTex"), 0.0f); glUniform4f(glGetUniformLocation(prog, "color"), r, g, b, a);
+        blend(0); glUniform1f(uUseTex, 0.0f); glUniform4f(uColor, r, g, b, a);
         glUniform4f(uUvs, 0, 0, 1, 1); glUniform4f(uRect, (float)x, (float)y, (float)w, (float)h); glUniform1f(uFlip, 0.0f); glDrawArrays(GL_TRIANGLES, 0, 6);
     }
     void flush() override {
@@ -79,7 +80,7 @@ struct GlesGfx : Gfx {
         auto it = imgs.find(id); if (it == imgs.end()) { Tex t; t.w = w; t.h = h; t.ok = true; glGenTextures(1, &t.id); glBindTexture(GL_TEXTURE_2D, t.id); glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px); GLint f = id == 1 ? GL_LINEAR : GL_NEAREST; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); it = imgs.emplace(id, t).first; }
-        blend(0); glBindTexture(GL_TEXTURE_2D, it->second.id); glUniform1i(glGetUniformLocation(prog, "tex"), 0); glUniform1f(glGetUniformLocation(prog, "useTex"), 1.0f); glUniform4f(glGetUniformLocation(prog, "color"), r, g, b, a);
+        blend(0); glBindTexture(GL_TEXTURE_2D, it->second.id);  glUniform1f(uUseTex, 1.0f); glUniform4f(uColor, r, g, b, a);
         glUniform4f(uUvs, (float)u0, (float)v0, (float)(u1 - u0), (float)(v1 - v0)); glUniform4f(uRect, (float)x, (float)y, (float)dw, (float)dh); glUniform1f(uFlip, 0.0f); glDrawArrays(GL_TRIANGLES, 0, 6);
     }
 };

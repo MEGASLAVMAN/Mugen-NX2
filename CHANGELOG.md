@@ -7,12 +7,18 @@
 - New layout: attacks on Y/X/B/A, c on L, z on R, two-button specials on ZR (x+y) and ZL (a+b)
 - Fixed the − button doing nothing in fights
 - Fixed noise when many sounds play together (limiter) and audio buffers left behind after loading
+- Fixed a second copy of the character appearing on knockdown (`anim = F(...)` expressions)
+- Move list shows attack / special / super with names
+- Basic animations are prepared before the fight, to reduce stutters; `-O3` build
 
 ### Português
 - Storyboards: logo, abertura/final do personagem no Arcade, game over e tela final (`.mp3` convertido ao lado do `.ogg`; crie `data/nologo` para pular o logo)
 - Novos botões: ataques em Y/X/B/A, c no L, z no R, especiais de dois botões no ZR (x+y) e ZL (a+b)
 - Corrigido o botão − que não fazia nada na luta
 - Corrigido o ruído quando vários sons tocam juntos (limitador) e os buffers de áudio que ficavam para trás após carregamentos
+- Corrigida a segunda cópia do personagem que aparecia ao ser derrubado (expressões `anim = F(...)`)
+- A lista de golpes mostra ataque / especial / super com o nome
+- Animações básicas preparadas antes da luta, para reduzir travadinhas; compilação `-O3`
 
 ## 1.13
 

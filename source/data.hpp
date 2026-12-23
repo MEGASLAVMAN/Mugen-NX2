@@ -151,6 +151,7 @@ struct Ctrl {
     std::unordered_map<std::string, NP> par;   // parametros
     int persistent = 1; bool ignoreHitPause = false;
     int uid = 0; // indice unico dentro do personagem
+    std::string label; // nome escrito em [State -1, nome], usado na lista de golpes
 };
 struct StateDef {
     int no = 0; std::unordered_map<std::string, NP> par; std::vector<Ctrl> ctrls;
@@ -170,6 +171,7 @@ inline void loadStates(const std::string& text, StateMap& st, int& uidCounter, P
             for (auto& kv : s.kv) { NP e = parseExpr(kv.second); if (e) cur->par[kv.first] = std::move(e); }
         } else if (s.name.rfind("state", 0) == 0 && cur) {
             Ctrl c; c.uid = uidCounter++;
+            { size_t cm = s.name.find(','); if (cm != std::string::npos) c.label = trim(s.name.substr(cm + 1)); }
             for (auto& kv : s.kv) {
                 const std::string& k = kv.first;
                 if (k == "type") { c.type = lower(kv.second); continue; }
