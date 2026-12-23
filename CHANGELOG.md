@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.27
+- **EN:** Shorter wait on the VS screen: only the sprites needed at the start are preloaded; each later round's announcement loads when that round starts.
+- **PT-BR:** Menos espera na tela VS: só o que é preciso no começo é pré-carregado; o anúncio de cada round seguinte carrega quando o round começa.
+
 ## 1.26
 - **EN:** Character fixes found on both Shadows: effects no longer drawn far from the character (frame offsets now scale with the sprite); a HitDef with `numhits = 0` now hits; when a state is defined twice the first one is used (full ultimate cinematic); the attacker's negative states no longer run on the opponent during custom states.
 - **PT-BR:** Correções de personagem vistas nos dois Shadow: efeitos não são mais desenhados longe do personagem (o deslocamento do quadro agora acompanha a escala); HitDef com `numhits = 0` passa a acertar; quando um estado está repetido vale o primeiro (cena completa do ultimate); os estados negativos de quem ataca não rodam mais no adversário durante estados especiais.
