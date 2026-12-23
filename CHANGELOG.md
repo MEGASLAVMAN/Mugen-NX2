@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22
+- **EN:** The custom result screen was removed; the match now ends like in MUGEN. Optional `[Victory Screen]` from `system.def`.
+- **PT-BR:** A tela de resultado própria foi removida; a luta agora termina como no MUGEN. `[Victory Screen]` opcional pelo `system.def`.
+
 ## 1.21
 - **EN:** MUGEN versus screen while the match loads, read from `system.def`. `select.def` now sets the order, stage and music of characters.
 - **PT-BR:** Tela VS do MUGEN enquanto a luta carrega, lida do `system.def`. O `select.def` agora define a ordem, o cenário e a música dos personagens.

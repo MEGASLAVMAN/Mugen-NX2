@@ -138,6 +138,7 @@ MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`
 
 - `data/select.def`: order of characters and stages, each character's stage (used in Arcade) and `music=`. Folders not listed are added at the end.
 - `data/system.def`: the versus screen shown while the match loads (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). A button skips it. It needs `system.def` and `system.sff` in `data/`.
+- After the match it goes straight on, as MUGEN does. `[Victory Screen]` is shown only with `enabled = 1`.
 
 ## Limitations
 

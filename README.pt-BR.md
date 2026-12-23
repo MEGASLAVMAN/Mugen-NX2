@@ -136,6 +136,7 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 
 - `data/select.def`: ordem dos personagens e cenários, o cenário de cada personagem (usado no Arcade) e `music=`. Pastas que não estiverem na lista entram no fim.
 - `data/system.def`: a tela VS mostrada enquanto a luta carrega (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). Um botão pula. Precisa de `system.def` e `system.sff` em `data/`.
+- Depois da luta o jogo segue direto, como no MUGEN. A `[Victory Screen]` só aparece com `enabled = 1`.
 
 ## Limitações
 

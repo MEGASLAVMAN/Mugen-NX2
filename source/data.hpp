@@ -49,7 +49,7 @@ inline std::vector<Sec> parseIni(const std::string& text) {
 
 // ---------------------------------------------------------------- AIR
 struct Box { int x1, y1, x2, y2; };
-struct AFrame { int g = 0, n = 0, x = 0, y = 0, time = 0; int flipH = 0, flipV = 0; std::string trans; std::vector<Box> c1, c2; };
+struct AFrame { int g = 0, n = 0, x = 0, y = 0, time = 0; int flipH = 0, flipV = 0; std::string trans; float xs = 1, ys = 1; std::vector<Box> c1, c2; };
 struct Anim { std::vector<AFrame> f; int loopstart = 0; int total = 0; /* total<0 => infinito */ };
 using AirMap = std::map<int, Anim>;
 
@@ -97,6 +97,7 @@ inline AirMap parseAir(const std::string& txt) {
             AFrame f; f.g = atoi(pr[0].c_str()); f.n = atoi(pr[1].c_str()); f.x = (int)atof(pr[2].c_str()); f.y = (int)atof(pr[3].c_str()); f.time = (int)atof(pr[4].c_str());
             if (pr.size() > 5) { f.flipH = pr[5].find('h') != std::string::npos; f.flipV = pr[5].find('v') != std::string::npos; }
             if (pr.size() > 6) f.trans = pr[6];
+            if (pr.size() > 8 && !pr[7].empty() && !pr[8].empty()) { f.xs = (float)atof(pr[7].c_str()); f.ys = (float)atof(pr[8].c_str()); }
             f.c1 = hasP1 ? p1 : d1; f.c2 = hasP2 ? p2 : d2; hasP1 = hasP2 = false; p1.clear(); p2.clear();
             A->f.push_back(std::move(f));
         }

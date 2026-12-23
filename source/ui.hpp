@@ -32,7 +32,7 @@ struct App {
     struct Screen { std::vector<uint32_t> px; int w = 0, h = 0; } menuImg[7]; bool hasMenuImg = false; int survWins = 0; double survLife = 1.0;
     std::string base; std::vector<RosterEntry> roster; std::vector<StageEntry> stages;
     int cur[2] = {0, 0}, palSel[2] = {1, 1}, pick[2] = {-1, -1}; int phase = 0; bool p2human = false; int stageCur = 0; int pauseCur = 0;
-    VsScreen vs; int vsT = 0; bool vsLoaded = false, vsWarm = false;
+    VsScreen vs, win; int winT = 0, vsT = 0; bool vsLoaded = false, vsWarm = false;
     Mixer* mixer = nullptr; std::unique_ptr<Game> game; int loadWait = 0, resultT = 0, quitArm = 0, errT = 0, tick = 0; std::string err; bool quit = false; unsigned long seed = 12345;
     int cols = 9; bool in2 = false; // in2: ha um segundo controle conectado
     FILE* lg = nullptr;
@@ -220,6 +220,13 @@ struct App {
         applyOpts(); menuMus = 0; vsLoaded = true; if (!vs.active()) beginFight(); if (lg) fprintf(lg, "partida pronta\n");
     }
 
+    // tela de vitoria do system.def ([Victory Screen], com enabled = 1)
+    void loadVictory() {
+        win = VsScreen(); winT = 0; if (!game || mode == TRAIN || game->winner < 0 || game->winner > 1) return; int wi = game->winner; if (pick[wi] < 0) return;
+        if (!win.load(Game::dataDir(), roster[pick[wi]].def, "", true)) { win = VsScreen(); return; }
+        const auto& qs = game->pl[wi].cd.quotes; if (!qs.empty()) win.quote = qs[(size_t)game->frame % qs.size()];
+        if (!game->pl[wi].cd.displayName.empty()) win.side[0].name = game->pl[wi].cd.displayName;
+    }
     void beginFight() { if (mixer) mixer->stopAll(); game->startMusic(); applyOpts(); st = FIGHT; vs = VsScreen(); }
 
     // chave de um .def (secao/chave) como caminho de arquivo dentro de dir
@@ -302,7 +309,7 @@ struct App {
         } else if (st == FIGHT) {
             if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; cmdPage = -1; pauseWho = (in.down[0] & B_START) ? 0 : 1; if (mixer) mixer->pauseSfx(); menuSnd(1); }
             else { auto cine = [&](int i) { const Char& c = game->pl[i].c; return !c.ctrl && c.movetype == MT_I && c.stateno >= 900 && c.stateno < 5000; };
-                game->update(padMap(in.fight[0], lay[0], cine(0)), p2human && in.pad2 ? padMap(in.fight[1], lay[1], cine(1)) : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
+                game->update(padMap(in.fight[0], lay[0], cine(0)), p2human && in.pad2 ? padMap(in.fight[1], lay[1], cine(1)) : -1); if (game->matchOver) { st = RESULT; resultT = 0; loadVictory(); flushGfx = true; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
         } else if (st == PAUSE) {
             unsigned d = in.down[0] | (p2human ? in.down[1] : 0);
             if (cmdPage >= 0) { // lista de golpes
@@ -321,7 +328,10 @@ struct App {
                 else if (pauseCur == 3) { toMenu(); flushGfx = true; }
                 else quit = true; }
         } else if (st == RESULT) {
-            resultT++; if ((resultT > 120 && ((in.down[0] | in.down[1]) & (B_OK | B_START | B_BACK))) || resultT > 900) {
+            resultT++; bool skipWin = ((in.down[0] | in.down[1]) & (B_OK | B_START | B_BACK)) != 0, winDone;
+            if (win.active()) { winT++; if (skipWin && winT > win.fin + 20 && winT < win.time - win.fout) winT = win.time - win.fout; winDone = winT >= win.time; }
+            else winDone = resultT > 90; // sem tela de vitoria o MUGEN segue direto
+            if (winDone) {
                 flushGfx = true;
                 if (mode == SURVIVAL && game->winner == 0) { Char& c = game->pl[0].c; survLife = std::min(1.0, (double)std::max(0, c.life) / c.lifemax + 0.3); survWins++; startSurvivalFight(); }
                 else if (mode == ARCADE && game->winner == 0 && !arcEnd) { arcStep++; startArcadeFight(); }
@@ -349,23 +359,14 @@ struct App {
     void render(Gfx& g) {
         if (st == STORY) { if (story) story->draw(g); return; }
         double W = g.width(), H = g.height();
+        if (st == RESULT && win.active()) { win.draw(g, winT, 0); return; }
         if (st == FIGHT || st == PAUSE || st == RESULT) {
             if (game) game->render(g);
+            if (st == RESULT && resultT > 70) g.rect(0, 0, W, H, 0, 0, 0, std::min(1.0f, (resultT - 70) / 20.0f)); // fadeout do fim da luta
             if (st == FIGHT && mode == ARCADE && !(game && game->barsOff)) Text::draw(g, "ARCADE " + std::to_string(arcStep + 1) + "/" + std::to_string(arc.size()), W / 2, g.height() * (game->lb.ok && game->lb.LH > 240 ? 0.2 : 0.112), 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == SURVIVAL) Text::draw(g, tr("SURVIVAL  -  VITORIAS: ", "SURVIVAL  -  WINS: ") + std::to_string(survWins), W / 2, 62, 18, 0.9f, 0.9f, 0.5f, 1, 1);
             if (st == FIGHT && mode == TRAIN) Text::draw(g, tr("TREINO  (+: PAUSA)", "TRAINING  (+: PAUSE)"), W / 2, 62, 18, 0.5f, 1, 0.6f, 1, 1);
             if (st == PAUSE) drawPause(g);
-            if (st == RESULT && game) { int wi = game->winner; auto& c = game->pl[wi].c; std::string nm = game->pl[wi].cd.displayName.empty() ? c.name : game->pl[wi].cd.displayName;
-                g.rect(0, 0, W, H, 0, 0, 0, 0.55f); g.rect(0, H * 0.18, W, H * 0.64, 0, 0, 0, 0.7f); g.rect(0, H * 0.18, W, 4, 0.9f, 0.1f, 0.15f, 1); g.rect(0, H * 0.82 - 4, W, 4, 0.9f, 0.1f, 0.15f, 1);
-                if (pick[wi] >= 0) portrait(g, pick[wi], W * 0.10, H * 0.26, H * 0.46);
-                std::string head = mode == ARCADE ? (wi == 0 ? (arcEnd ? tr("ARCADE COMPLETO!", "ARCADE CLEAR!") : tr("VITORIA!", "VICTORY!")) : tr("FIM DE JOGO", "GAME OVER")) : tr("JOGADOR ", "PLAYER ") + std::to_string(wi + 1) + tr(" VENCEU!", " WINS!");
-                if (mode == WATCH) head = nm + tr(" VENCEU!", " WINS!");
-                if (mode == SURVIVAL) head = wi == 0 ? tr("VITORIA ", "WIN ") + std::to_string(survWins + 1) + "!" : tr("FIM: ", "END: ") + std::to_string(survWins) + (survWins == 1 ? tr(" VITORIA", " WIN") : tr(" VITORIAS", " WINS"));
-                Text::draw(g, head, W * 0.58, H * 0.24, 54, 1, 0.9f, 0.2f, 1, 1); Text::draw(g, nm, W * 0.58, H * 0.38, 46, 1, 1, 1, 1, 1);
-                { const auto& qs = game->pl[wi].cd.quotes; std::string q = std::string("\"") + (qs.empty() ? std::string(quote(nm, game->roundNo)) : qs[(size_t)game->frame % qs.size()]) + "\"";
-                    double qy = H * 0.48; for (int ln = 0; ln < 3 && !q.empty(); ln++) { size_t cut = q.size(); if (cut > 46) { cut = q.rfind(' ', 46); if (cut == std::string::npos || cut < 10) cut = 46; } Text::draw(g, q.substr(0, cut), W * 0.58, qy + ln * 30, 24, 0.85f, 0.9f, 1, 1, 1); q.erase(0, cut + (cut < q.size() && q[cut] == ' ' ? 1 : 0)); } }
-                Text::draw(g, std::to_string(game->wins[0]) + "  x  " + std::to_string(game->wins[1]), W * 0.58, H * 0.62, 34, 0.8f, 0.8f, 0.8f, 1, 1);
-                if (resultT > 120) Text::draw(g, (mode == ARCADE && wi == 0 && !arcEnd) || (mode == SURVIVAL && wi == 0) ? tr("A: PROXIMO OPONENTE", "A: NEXT OPPONENT") : tr("A: CONTINUAR", "A: CONTINUE"), W * 0.58, H * 0.72, 22, 0.8f, 0.8f, 0.8f, 1, 1); }
             return;
         }
         if (st == MENU && hasMenuImg) {
