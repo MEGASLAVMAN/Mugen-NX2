@@ -97,6 +97,27 @@ struct App {
             if (!attack || (no >= 200 && no < 700)) { label = c.label; return no; } }
         return first;
     }
+    // Muitos personagens so tem golpes normais em a, b, c (x e y sao especiais). Neles o Y e o X do controle
+    // tambem atacam (Y = a, X = b) e os especiais de x/y ficam no ZR/ZL. Quem usa x/y como golpe normal fica no padrao.
+    struct Layout { bool three = false, hasY = false; };
+    static Layout layoutOf(const CharData& cd) {
+        bool normal = false, abc = false, abcSuper = false; Layout l;
+        for (const Cmd& c : cd.cmds) {
+            if (c.seq.size() != 1 || c.seq[0].dirs || c.seq[0].release || c.seq[0].hold) continue;
+            int b = c.seq[0].btn; if (b != K_X && b != K_Y && b != K_A && b != K_B && b != K_C) continue;
+            std::string label; int t = moveTarget(cd, lower(c.name), label, b != K_X && b != K_Y); bool hit = t >= 200 && t < 700; // o primeiro golpe do botao (sem cancelamentos)
+            if (b == K_X || b == K_Y) normal = normal || hit; else { abc = abc || hit; abcSuper = abcSuper || t >= 1000; }
+            if (b == K_Y && t > 0) l.hasY = true; }
+        l.three = !normal && (abc || !abcSuper); return l; // a/b/c como especiais (ex.: maga): fica no padrao
+    }
+    static int padMap(int m, const Layout& l) {
+        if (m < 0) return m;
+        bool zr = m & P_ZR, zl = m & P_ZL; int r = m & ~(P_ZR | P_ZL);
+        if (l.three) { if (r & K_X) r = (r & ~K_X) | K_A; if (r & K_Y) r = (r & ~K_Y) | K_B; if (zr) r |= K_X; if (zl) r |= l.hasY ? K_Y : (K_A | K_B); }
+        else { if (zr) r |= K_X | K_Y; if (zl) r |= K_A | K_B; }
+        return r;
+    }
+    Layout lay[2];
     std::string moveName(int target, std::string label, const std::string& cmd) const {
         for (auto& ch : label) ch = (char)toupper((unsigned char)ch);
         std::string raw = cmd; for (auto& ch : raw) ch = (char)toupper((unsigned char)ch);
@@ -135,7 +156,7 @@ struct App {
         for (int i = 1; i <= 8; i++) { double u = s * 0.34 * i / 8.0, a = 0.7071;
             dot(tx + (-dx * a + dy * a) * u, ty + (-dy * a - dx * a) * u); dot(tx + (-dx * a - dy * a) * u, ty + (-dy * a + dx * a) * u); }
     }
-    static std::string btnNames(int m) { static const int bit[7] = {K_X, K_Y, K_Z, K_A, K_B, K_C, K_S}; static const char* nm[7] = {"Y", "X", "R", "B", "A", "L", "-"};
+    static std::string btnNames(int m, bool three = false) { static const int bit[7] = {K_X, K_Y, K_Z, K_A, K_B, K_C, K_S}; const char* nm[7] = {three ? "ZR" : "Y", three ? "ZL" : "X", "R", three ? "Y/B" : "B", three ? "X/A" : "A", "L", "-"};
         std::string r; for (int i = 0; i < 7; i++) if (m & bit[i]) r += (r.empty() ? "" : "+") + std::string(nm[i]); return r; }
     void drawPause(Gfx& g) {
         double W = g.width(), H = g.height(), u = H / 240.0, ox = W / 2 - 160 * u;
@@ -151,10 +172,10 @@ struct App {
                 for (auto& e : moves[i].seq) {
                     if (e.hold) { std::string h = tr("segure", "hold"); Text::draw(g, h, x, y, 22, 0.6f, 0.8f, 1, 1, 0); x += 98; }
                     if (e.dirs) { drawArrow(g, x + 14, y + 13, 28, e.dirs); x += 36; }
-                    if (e.btn) { std::string b = btnNames(e.btn); Text::draw(g, b, x, y, 26, 1, 0.85f, 0.2f, 1, 0); x += 18 + 17 * b.size(); }
+                    if (e.btn) { std::string b = btnNames(e.btn, lay[pauseWho & 1].three); Text::draw(g, b, x, y, 26, 1, 0.85f, 0.2f, 1, 0); x += 18 + 17 * b.size(); }
                 } }
             if (moves.empty()) Text::draw(g, tr("Sem golpes na lista.", "Command list not found."), W / 2, H * 0.45, 28, 1, 1, 1, 1, 1);
-            Text::draw(g, "ZR = Y+X    ZL = B+A", W / 2, H * 0.83, 24, 0.6f, 0.8f, 1, 1, 1);
+            Text::draw(g, lay[pauseWho & 1].three ? tr("Y, B = fraco    X, A = medio    L = forte    ZR, ZL = especial", "Y, B = light    X, A = medium    L = strong    ZR, ZL = special") : "ZR = Y+X    ZL = B+A", W / 2, H * 0.83, 24, 0.6f, 0.8f, 1, 1, 1);
             Text::draw(g, tr("Setas: virado para a direita.  B: voltar", "Arrows assume you face right.  B: back"), W / 2, H * 0.89, 22, 0.7f, 0.7f, 0.7f, 1, 1);
             return; }
         Text::draw(g, tr("PAUSA", "PAUSE"), W / 2, 40 * u, 16 * u, 1, 1, 1, 1, 1);
@@ -183,7 +204,7 @@ struct App {
         if (mixer) mixer->stopAll(); game.reset(new Game()); game->mixer = mixer; if (lg) fprintf(lg, "carregando %s x %s em %s\n", roster[pick[0]].def.c_str(), roster[pick[1]].def.c_str(), stages[stageCur].def.c_str());
         std::string e; int s2 = stageCur; (void)s2;
         if (!game->load(roster[pick[0]].def, roster[pick[1]].def, stages[stageCur].def, e, palSel[0], palSel[1])) { err = e; errT = 240; toMenu(); if (lg) fprintf(lg, "ERRO: %s\n", e.c_str()); return; }
-        game->mode = mode == TRAIN ? 1 : (mode == WATCH ? 2 : 0);
+        game->mode = mode == TRAIN ? 1 : (mode == WATCH ? 2 : 0); for (int i = 0; i < 2; i++) lay[i] = layoutOf(game->pl[i].cd);
         if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } game->startMusic(); applyOpts(); menuMus = 0; st = FIGHT; if (lg) fprintf(lg, "partida pronta\n");
     }
 
@@ -259,7 +280,7 @@ struct App {
             if (--loadWait <= 0) { flushGfx = true; doLoad(); }
         } else if (st == FIGHT) {
             if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; cmdPage = -1; pauseWho = (in.down[0] & B_START) ? 0 : 1; if (mixer) mixer->pauseSfx(); menuSnd(1); }
-            else { game->update(in.fight[0], p2human && in.pad2 ? in.fight[1] : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
+            else { game->update(padMap(in.fight[0], lay[0]), p2human && in.pad2 ? padMap(in.fight[1], lay[1]) : -1); if (game->matchOver) { st = RESULT; resultT = 0; arcEnd = (mode == ARCADE && game->winner == 0 && arcStep + 1 >= (int)arc.size()); } }
         } else if (st == PAUSE) {
             unsigned d = in.down[0] | (p2human ? in.down[1] : 0);
             if (cmdPage >= 0) { // lista de golpes

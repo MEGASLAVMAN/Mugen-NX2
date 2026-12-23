@@ -32,8 +32,8 @@ static void readPad(PadState& pad, unsigned& down, unsigned& held, int& fight) {
     if (l) fight |= K_L; if (r) fight |= K_R; if (u) fight |= K_U; if (dn) fight |= K_D; (void)m;
     if (h & HidNpadButton_B) fight |= K_A; if (h & HidNpadButton_A) fight |= K_B; if (h & HidNpadButton_L) fight |= K_C;
     if (h & HidNpadButton_Y) fight |= K_X; if (h & HidNpadButton_X) fight |= K_Y; if (h & HidNpadButton_R) fight |= K_Z;
-    if (h & HidNpadButton_ZR) fight |= K_X | K_Y; // especial: x+y num botao so
-    if (h & HidNpadButton_ZL) fight |= K_A | K_B; // especial: a+b num botao so
+    if (h & HidNpadButton_ZR) fight |= P_ZR; // especial (ver padMap no ui.hpp)
+    if (h & HidNpadButton_ZL) fight |= P_ZL; // especial 2
     if (h & HidNpadButton_Minus) fight |= K_S; // provocacao (s)
 }
 

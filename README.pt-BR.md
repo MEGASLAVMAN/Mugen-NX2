@@ -60,7 +60,7 @@ Ao copiar por FTP, feche o servidor FTP antes de abrir o jogo.
 | + | Pausa |
 | Qualquer botão de ataque ou − na introdução | Pular a introdução dos personagens |
 
-Os ataques ficam em Y, X (x, y) e B, A (a, b), com z no R e c no L; ZR e ZL soltam os especiais de dois botões. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou L; com a barra cheia, Y solta a Explosão.
+Nos personagens cujos golpes normais usam só a, b, c (a maioria do pacote testado), Y = a e X = b, com os especiais no ZR/ZL. Nos demais, os ataques ficam em Y, X (x, y) e B, A (a, b), com z no R e c no L; ZR e ZL soltam os especiais de dois botões. No Eugeo, ◀ ▶ na introdução trocam a cor e − confirma. A Megumin não tem golpes normais: segure − para carregar energia e use ↓ + B, A ou L; com a barra cheia, Y solta a Explosão.
 
 Os golpes e especiais de cada personagem seguem o `.cmd` dele. Para defender, segure para trás. O analógico esquerdo tem oito direções iguais, o que facilita a meia-lua.
 

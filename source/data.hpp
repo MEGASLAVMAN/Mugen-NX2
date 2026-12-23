@@ -107,6 +107,7 @@ inline AirMap parseAir(const std::string& txt) {
 
 // ---------------------------------------------------------------- CMD
 enum { K_U = 1, K_D = 2, K_L = 4, K_R = 8, K_A = 16, K_B = 32, K_C = 64, K_X = 128, K_Y = 256, K_Z = 512, K_S = 1024 };
+enum { P_ZR = 1 << 16, P_ZL = 1 << 17 }; // botoes ZR/ZL do controle, traduzidos por personagem antes da luta
 struct CmdElem { int dirs = 0; int btn = 0; bool release = false, hold = false, fourway = false, nonext = false; };
 struct Cmd { std::string name; std::vector<CmdElem> seq; int time = 15; int buf = 1; };
 

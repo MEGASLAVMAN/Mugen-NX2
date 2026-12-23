@@ -62,7 +62,7 @@ If you copy files over FTP, close the FTP server before launching the game.
 | + | Pause |
 | Any attack button or − during the intro | Skip the character intros |
 
-Attacks are on Y, X (x, y) and B, A (a, b), with z on R and c on L; ZR and ZL trigger the two-button specials. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or L; with enough power, Y casts Explosion.
+Characters whose normal attacks use only a, b, c (most of the tested pack) get Y = a and X = b, with their specials on ZR/ZL. Otherwise attacks are on Y, X (x, y) and B, A (a, b), with z on R and c on L; ZR and ZL trigger the two-button specials. In Eugeo's intro, ◀ ▶ change the color and − confirms. Megumin has no normal attacks: hold − to charge power and use ↓ + B, A or L; with enough power, Y casts Explosion.
 
 Special moves follow each character's `.cmd` file. Hold back to guard. The left stick reads eight equal directions, which makes quarter-circle motions easier.
 
