@@ -132,6 +132,11 @@ MP3 ou OGG Vorbis. As faixas repetem sozinhas. As músicas de menu também podem
 
 **Barra de luta, narrador e sons:** a barra é lida do próprio pacote (`data/Lifebar/fight.def` ou `data/fight.def`): vida e faixa de dano, barra de poder, retratos, nomes, tempo, contador de combo, marcas de vitória, animações de round e K.O., tempos da introdução e voz do narrador. Os sons de golpe vêm do `common.snd` dela e as vozes do `.snd` de cada personagem, como no MUGEN.
 
+## Como editar, igual no MUGEN
+
+- `data/select.def`: ordem dos personagens e cenários, o cenário de cada personagem (usado no Arcade) e `music=`. Pastas que não estiverem na lista entram no fim.
+- `data/system.def`: a tela VS mostrada enquanto a luta carrega (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). Um botão pula. Precisa de `system.def` e `system.sff` em `data/`.
+
 ## Limitações
 
 É um motor próprio e ainda incompleto. O que falta:

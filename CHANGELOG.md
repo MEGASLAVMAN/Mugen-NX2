@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21
+- **EN:** MUGEN versus screen while the match loads, read from `system.def`. `select.def` now sets the order, stage and music of characters.
+- **PT-BR:** Tela VS do MUGEN enquanto a luta carrega, lida do `system.def`. O `select.def` agora define a ordem, o cenário e a música dos personagens.
+
 ## 1.20
 - **EN:** OGG Vorbis music is now supported (stages, menus and storyboards).
 - **PT-BR:** Agora o motor toca música OGG Vorbis (cenários, menus e storyboards).

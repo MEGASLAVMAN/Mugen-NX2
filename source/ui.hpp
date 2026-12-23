@@ -4,6 +4,7 @@
 #include <cmath>
 #include "game.hpp"
 #include "storyboard.hpp"
+#include "vsscreen.hpp"
 #include <dirent.h>
 #include <sys/stat.h>
 #include <memory>
@@ -19,7 +20,7 @@ inline std::vector<std::string> listDir(const std::string& p, bool dirs) {
     closedir(d); std::sort(r.begin(), r.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); }); return r;
 }
 
-struct RosterEntry { std::string def, dir, label; std::vector<uint32_t> px; int pw = 0, ph = 0; int npal = 0; };
+struct RosterEntry { std::string def, dir, label; std::vector<uint32_t> px; int pw = 0, ph = 0; int npal = 0; std::string homeStage, music; };
 struct StageEntry { std::string def, name; };
 
 struct App {
@@ -31,6 +32,7 @@ struct App {
     struct Screen { std::vector<uint32_t> px; int w = 0, h = 0; } menuImg[7]; bool hasMenuImg = false; int survWins = 0; double survLife = 1.0;
     std::string base; std::vector<RosterEntry> roster; std::vector<StageEntry> stages;
     int cur[2] = {0, 0}, palSel[2] = {1, 1}, pick[2] = {-1, -1}; int phase = 0; bool p2human = false; int stageCur = 0; int pauseCur = 0;
+    VsScreen vs; int vsT = 0; bool vsLoaded = false, vsWarm = false;
     Mixer* mixer = nullptr; std::unique_ptr<Game> game; int loadWait = 0, resultT = 0, quitArm = 0, errT = 0, tick = 0; std::string err; bool quit = false; unsigned long seed = 12345;
     int cols = 9; bool in2 = false; // in2: ha um segundo controle conectado
     FILE* lg = nullptr;
@@ -57,6 +59,13 @@ struct App {
         for (auto& f : listDir(base + "stages", false)) { std::string lf = lower(f); if (lf.size() < 5 || lf.substr(lf.size() - 4) != ".def") continue;
             StageEntry s; s.def = base + "stages/" + f; s.name = f.substr(0, f.size() - 4); std::string txt; if (readFile(s.def, txt)) { for (auto& sc : parseIni(txt)) if (sc.name == "info") for (auto& kv : sc.kv) if (kv.first == "name") { std::string v = trim(kv.second); if (v.size() > 1 && v[0] == '"') v = v.substr(1, v.size() - 2); if (!v.empty()) s.name = v; } }
             stages.push_back(s); }
+        { // data/select.def manda na ordem, no cenario e na musica de cada um; o que nao estiver listado entra no fim
+            std::string sd; if (readFile(findFileCI(base + "data/", "select.def"), sd)) { SelectDef def = parseSelectDef(sd);
+                auto rankC = [&](const RosterEntry& r) { std::string d = r.dir.substr(0, r.dir.size() - 1); d = lower(d.substr(d.find_last_of('/') + 1)); for (size_t i = 0; i < def.chars.size(); i++) if (def.chars[i].key == d) return (int)i; return (int)def.chars.size(); };
+                for (auto& r : roster) { int i = rankC(r); if (i < (int)def.chars.size()) { r.homeStage = def.chars[i].stage; r.music = def.chars[i].music; } }
+                std::stable_sort(roster.begin(), roster.end(), [&](const RosterEntry& a, const RosterEntry& b) { return rankC(a) < rankC(b); });
+                auto rankS = [&](const StageEntry& s) { std::string f = lower(s.def.substr(s.def.find_last_of('/') + 1)); for (size_t i = 0; i < def.stages.size(); i++) if (def.stages[i] == f) return (int)i; return (int)def.stages.size(); };
+                std::stable_sort(stages.begin(), stages.end(), [&](const StageEntry& a, const StageEntry& b) { return rankS(a) < rankS(b); }); } }
         if (lg) fprintf(lg, "roster: %d personagens, %d cenarios\n", (int)roster.size(), (int)stages.size());
         if (!roster.empty()) playStories({logo}, false);
     }
@@ -201,14 +210,17 @@ struct App {
         if (d & B_DOWN) { c += cols; if (c >= n) c = c % cols; }
     }
 
-    void startMatch() { st = LOADING; loadWait = 2; }
+    void startMatch() { st = LOADING; loadWait = 2; vsT = 0; vsLoaded = vsWarm = false; vs = VsScreen(); }
     void doLoad() {
-        if (mixer) mixer->stopAll(); game.reset(new Game()); game->mixer = mixer; if (lg) fprintf(lg, "carregando %s x %s em %s\n", roster[pick[0]].def.c_str(), roster[pick[1]].def.c_str(), stages[stageCur].def.c_str());
+        if (mixer && !vs.active()) mixer->stopAll(); game.reset(new Game()); game->mixer = mixer; if (lg) fprintf(lg, "carregando %s x %s em %s\n", roster[pick[0]].def.c_str(), roster[pick[1]].def.c_str(), stages[stageCur].def.c_str());
         std::string e; int s2 = stageCur; (void)s2;
         if (!game->load(roster[pick[0]].def, roster[pick[1]].def, stages[stageCur].def, e, palSel[0], palSel[1])) { err = e; errT = 240; toMenu(); if (lg) fprintf(lg, "ERRO: %s\n", e.c_str()); return; }
         game->mode = mode == TRAIN ? 1 : (mode == WATCH ? 2 : 0); for (int i = 0; i < 2; i++) lay[i] = layoutOf(game->pl[i].cd);
-        if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } game->startMusic(); applyOpts(); menuMus = 0; st = FIGHT; if (lg) fprintf(lg, "partida pronta\n");
+        if (mode == SURVIVAL) { game->needWins = 1; Char& c = game->pl[0].c; c.life = std::max(1, (int)(c.lifemax * survLife)); } if (!roster[pick[1]].music.empty()) game->st.bgm = roster[pick[1]].music;
+        applyOpts(); menuMus = 0; vsLoaded = true; if (!vs.active()) beginFight(); if (lg) fprintf(lg, "partida pronta\n");
     }
+
+    void beginFight() { if (mixer) mixer->stopAll(); game->startMusic(); applyOpts(); st = FIGHT; vs = VsScreen(); }
 
     // chave de um .def (secao/chave) como caminho de arquivo dentro de dir
     std::string defFile(const std::string& def, const std::string& dir, const std::string& sec, const std::string& key, const char* needEnabled = nullptr) {
@@ -228,7 +240,9 @@ struct App {
     }
     void endStories() { if (mixer) mixer->stopMusic(); menuMus = 0; if (storyThenFight) startArcadeFight(); else st = MENU; }
 
-    void startArcadeFight() { pick[1] = arc[arcStep]; palSel[1] = 1; stageCur = rnd() % stages.size(); startMatch(); }
+    void startArcadeFight() { pick[1] = arc[arcStep]; palSel[1] = 1; stageCur = rnd() % stages.size();
+        { const std::string& h = roster[pick[1]].homeStage; for (size_t i = 0; !h.empty() && i < stages.size(); i++) if (lower(stages[i].def.substr(stages[i].def.find_last_of('/') + 1)) == h) stageCur = (int)i; }
+        startMatch(); }
     void startSurvivalFight() { int n = (int)roster.size(); int o = n > 1 ? (int)(rnd() % (n - 1)) : 0; if (n > 1 && o >= pick[0]) o++; pick[1] = o; palSel[1] = 1; stageCur = rnd() % stages.size(); startMatch(); }
     bool update(const Input& in) {
         tick++; if (tick == 1) applyOpts(); in2 = in.pad2; bool flushGfx = false; if (errT > 0) errT--;
@@ -279,7 +293,12 @@ struct App {
             if (d & B_OK) { if (stageCur >= (int)stages.size()) stageCur = rnd() % stages.size(); startMatch(); }
             else if (d & B_BACK) { st = SELECT; phase = 1; }
         } else if (st == LOADING) {
-            if (--loadWait <= 0) { flushGfx = true; doLoad(); }
+            // tela VS: aparece, carrega a luta por tras dela e sai no tempo do system.def (um botao pula)
+            if (vsT == 0 && !vsLoaded && mode != TRAIN && !vs.active() && loadWait == 2) { if (vs.load(Game::dataDir(), roster[pick[0]].def, roster[pick[1]].def)) { flushGfx = true; if (mixer) { mixer->stopAll(); if (!vs.music.empty()) mixer->playMusic(vs.music, vs.musicLoop); applyOpts(); } } }
+            if (!vs.active()) { if (--loadWait <= 0) { flushGfx = true; doLoad(); } }
+            else { loadWait = 1;
+                if (vsT < vs.fin + 2) vsT++; else if (!vsLoaded) { flushGfx = true; doLoad(); } // o carregamento demora com a imagem VS na tela
+                else if (vsWarm) { vsT++; if (((in.down[0] | in.down[1]) & (B_OK | B_START)) && vsT < vs.time - vs.fout) vsT = vs.time - vs.fout; if (vsT >= vs.time) { flushGfx = true; beginFight(); } } }
         } else if (st == FIGHT) {
             if (in.down[0] & B_START || (in.pad2 && p2human && (in.down[1] & B_START))) { st = PAUSE; pauseCur = 0; cmdPage = -1; pauseWho = (in.down[0] & B_START) ? 0 : 1; if (mixer) mixer->pauseSfx(); menuSnd(1); }
             else { auto cine = [&](int i) { const Char& c = game->pl[i].c; return !c.ctrl && c.movetype == MT_I && c.stateno >= 900 && c.stateno < 5000; };
@@ -365,6 +384,7 @@ struct App {
             const char* nm[8] = {tr("DIFICULDADE", "DIFFICULTY"), tr("TEMPO DO ROUND", "ROUND TIME"), tr("VIDA", "LIFE"), tr("ROUNDS PARA VENCER", "ROUNDS TO WIN"), tr("VOLUME MUSICA", "MUSIC VOLUME"), tr("VOLUME EFEITOS", "SOUND VOLUME"), "IDIOMA / LANGUAGE", tr("VOLTAR", "BACK")};
             for (int i = 0; i < 8; i++) { bool s = i == optCur; double y = 150 + i * 62; if (s) g.rect(W / 2 - 400, y - 6, 800, 56, 0.9f, 0.15f, 0.2f, 0.85f); Text::draw(g, nm[i], W / 2 - 370, y, 32, 1, 1, 1, s ? 1.0f : 0.75f, 0); Text::draw(g, i < 7 ? "< " + v[i] + " >" : v[i], W / 2 + 370, y, 32, 1, 0.9f, 0.3f, s ? 1.0f : 0.8f, 2); }
             Text::draw(g, tr("CIMA/BAIXO: ESCOLHER    ESQ/DIR: MUDAR    B: VOLTAR", "UP/DOWN: SELECT    LEFT/RIGHT: CHANGE    B: BACK"), W / 2, H - 48, 22, 0.8f, 0.8f, 0.8f, 1, 1); return; }
+        if (st == LOADING && vs.active()) { vs.draw(g, vsT, mode == ARCADE ? arcStep + 1 : 0); if (vsLoaded && !vsWarm && game) { game->warmLifebar(g); vsWarm = true; } return; }
         if (st == LOADING) { Text::draw(g, tr("CARREGANDO...", "LOADING..."), W / 2, H / 2 - 40, 64, 1, 1, 1, 1, 1); if (pick[0] >= 0 && pick[1] >= 0) Text::draw(g, roster[pick[0]].label + "  X  " + roster[pick[1]].label, W / 2, H / 2 + 50, 34, 0.9f, 0.85f, 0.3f, 1, 1); return; }
         if (st == STAGE) {
             Text::draw(g, tr("ESCOLHA O CENARIO", "CHOOSE THE STAGE"), W / 2, 90, 40, 1, 0.9f, 0.2f, 1, 1);

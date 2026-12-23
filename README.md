@@ -134,6 +134,11 @@ The path is relative to `/switch/Mugen-NX2/`.
 
 MP3 or OGG Vorbis. Tracks loop automatically. The menu tracks can also be `.ogg`.
 
+## Editing like MUGEN
+
+- `data/select.def`: order of characters and stages, each character's stage (used in Arcade) and `music=`. Folders not listed are added at the end.
+- `data/system.def`: the versus screen shown while the match loads (`[VS Screen]`, `[VersusBG]`, `vs.bgm`). A button skips it. It needs `system.def` and `system.sff` in `data/`.
+
 ## Limitations
 
 This is a custom engine and still incomplete. What is missing:
